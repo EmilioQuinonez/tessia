@@ -1,0 +1,56 @@
+[project]
+name = "tessia"
+version = "0.1.0"
+description = "Tessia: asistente de voz de casa en español mexicano"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    # Orquestación de voz; el plugin de Anthropic exige el SDK anthropic 1.x (experimento 01)
+    "livekit-agents[silero,anthropic,elevenlabs,turn-detector]~=1.9.0",
+    # STT local: solo existe para Apple Silicon (RNF-11: en Linux se usa otro STT)
+    "mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # TTS local (voz de desarrollo y respaldo de ElevenLabs)
+    "kokoro~=0.9.4",
+    "numpy>=1.26,<2",
+    "scipy>=1.17",
+    "python-dotenv>=1.2",
+]
+
+[project.scripts]
+tessia = "tessia.main:run"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6",
+    "respx>=0.22",
+    "ruff>=0.8",
+    "pre-commit>=4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tessia"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/F: errores · I: orden de imports · N: nombres PEP 8 · UP: sintaxis moderna · B: bugs comunes · SIM: simplificaciones
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-m 'not llm' --cov=tessia --cov-report=term-missing"
+markers = [
+    "llm: llama a la API real de Anthropic (gasta dinero; no corre por defecto)",
+    "macos: necesita macOS en Apple Silicon",
+]
