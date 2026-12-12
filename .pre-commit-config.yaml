@@ -1,7 +1,7 @@
-# Hooks de git (plan de calidad §4): ruff en cada commit y pytest en cada push.
+# Hook de git (plan de calidad §4): ruff en cada commit. Los tests corren en GitHub Actions en cada PR.
 # Instalación (una vez, desde agent/):
-#   uv run pre-commit install --hook-type pre-commit --hook-type pre-push
-default_install_hook_types: [pre-commit, pre-push]
+#   uv run pre-commit install
+default_install_hook_types: [pre-commit]
 
 repos:
   - repo: local
@@ -12,18 +12,9 @@ repos:
         language: system
         types: [python]
         files: ^agent/
-        stages: [pre-commit]
       - id: ruff-format
         name: ruff format (agent)
         entry: uv run --project agent ruff format
         language: system
         types: [python]
         files: ^agent/
-        stages: [pre-commit]
-      - id: pytest
-        name: pytest (agent)
-        entry: uv run --directory agent pytest -q
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
