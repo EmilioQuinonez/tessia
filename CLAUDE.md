@@ -73,7 +73,8 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 - **PC de escritorio**: Ryzen 5 5600X, 32 GB, RTX 3070 Ti (8 GB VRAM). **No puede estar prendida 24/7.**
 - **Desarrollo**: MacBook Pro M3 Pro (18 GB), normalmente **cerrada en un dock** con monitor externo
   → su micrófono interno está apagado; para audio se usan **AirPods Pro**.
-- **Satélites** (futuro): ESP32-S3 o Raspberry Pi por cuarto; iPhone/Watch como clientes.
+- **Satélites** (opcionales, fuera del MVP): recomendado Raspberry Pi + micrófono con cancelación de eco; ESP32-S3 para escalar.
+  HomePod solo como bocina/centro Matter (Apple no permite usar su micrófono). iPhone/Watch como clientes.
 
 ## Costos estimados (precios consultados el 2026-11-25; detalle en experimento 01 §12.5)
 
@@ -86,7 +87,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 ## Roadmap v2
 
 1. **Agente básico** — ✅ validado con el experimento 01 (consola en la Mac). Falta: agente real en `agent/` y cliente web/navegador.
-2. Wake word + un satélite en un cuarto.
+2. *(Opcional, fuera del MVP)* Un satélite en un cuarto. El wake word pasó a la fase 1.
 3. Herramientas MCP: Home Assistant, timers, calendario.
 4. Memoria + speaker ID + perfiles de familia.
 5. App de teléfono + proactividad (brief matutino, avisos, rutinas).
@@ -95,6 +96,9 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 
 - **Experimento 01 (voz) completado** e integrado a `develop` (PR #3). Resultados en `docs/experimentos/01-latencia-voz.md`.
 - **Convenciones de documentación** en `docs/00-CONVENCIONES.md` (PR #4).
+- **Visión** en `docs/01-VISION.md` y **SRS** en `docs/02-SRS.md` (borradores, 2026-12-12): MVP para el **2027-01-31**
+  (fase 1 el 2026-12-31), ≥ 10 h/semana; satélites opcionales; búsqueda con Tavily (ADR-16), clima con Open-Meteo (ADR-17);
+  la música se pausa al despertar y se reanuda al terminar (RF-39).
 - **Arquitectura v2** en `docs/03-ARQUITECTURA.md` (borrador, 15 ADR). Decisiones clave del 2026-12-11:
   - **Sin compra de hardware por ahora**: se desarrolla en la MacBook; el servidor 24/7 se pospone (AWS Free plan solo temporal).
   - **Docker solo para infraestructura** (LiveKit server, Postgres) cuando haga falta; el agente corre nativo en la Mac.
@@ -102,7 +106,9 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   - **uv** para gestionar Python en `agent/` (`pyproject.toml` + `uv.lock`); carpetas y módulos en inglés.
   - **Sin modo offline en el MVP**; después, modo degradado con Ollama (`qwen2.5:3b`) solo para comandos básicos.
 - **Siguiente paso**: construir el agente en `agent/` (modo consola, herramientas internas, tests). Instalar uv.
-- **En pausa**: experimento 02 (Scribe Realtime) y 03 (Raspberry Pi), hasta decidir el servidor.
+- **Wake word desde la fase 1** (modo consola): primero un modelo preentrenado de openWakeWord;
+  en paralelo, **experimento 02**: entrenar el wake word propio "Tessia".
+- **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
 - Aún no existen: `agent/`, `tools/`, `dashboard/`, `infra/`, ni los docs 01, 02, 04, 05 y 06.
 
 ## Estructura del repo
