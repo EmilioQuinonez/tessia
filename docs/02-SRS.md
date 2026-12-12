@@ -166,7 +166,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 | **RF-12** | Si falta la duración, Tessia la pregunta. | Must | 1 | "Pon un timer" → Tessia pregunta "¿De cuánto tiempo?". | OBJ-05 |
 | **RF-13** | Tessia dice cuánto le falta a uno o a todos los timers. | Must | 1 | "¿Cuánto le falta a la pasta?" responde el tiempo restante con error ≤ 1 s. | OBJ-01 |
 | **RF-14** | Tessia cancela un timer por nombre, o todos. Si hay varios y no queda claro cuál, pregunta. | Must | 1 | Cancelar por nombre, cancelar todos y el caso ambiguo funcionan. | OBJ-01 |
-| **RF-15** | Al terminar un timer, Tessia emite un sonido y dice cuál terminó ("Se acabó el timer de la pasta"). Repite el aviso hasta 1 min o hasta que el usuario diga "Tessia, ya". Si Tessia está hablando, avisa al terminar su frase. | Must | 1 | El aviso suena en ≤ 1 s del vencimiento; se detiene por voz; no interrumpe a media frase. | OBJ-01 |
+| **RF-15** | Al terminar un timer, Tessia emite un sonido y dice cuál terminó ("Se acabó el timer de la pasta"). Repite el aviso hasta 1 min o hasta que el usuario diga "Tessia, ya" (o algo equivalente: "páralo", "detenlo"). Si Tessia está hablando, avisa al terminar su frase. Si el usuario le pide otra cosa mientras suena, Tessia responde y después lo recuerda: "Por cierto, se acabó el timer de la pasta". | Must | 1 | El aviso suena en ≤ 1 s del vencimiento; se detiene por voz; no interrumpe a media frase; si le preguntan otra cosa, responde y después dice "por cierto…". | OBJ-01 |
 
 ### 4.4 Clima y búsqueda
 
@@ -337,3 +337,4 @@ Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-ve
 |---|---|
 | 2026-12-11 | Primera versión (borrador). |
 | 2026-12-12 | Satélites opcionales (fuera del MVP): RF-24–RF-26 pasan a Could; nuevo OBJ-09; OBJ-06 solo el foco. RF-39: pausar la música al despertar y reanudarla al terminar. Tavily (ADR-16) y Open-Meteo (ADR-17) como proveedores; la música suena en la Mac. |
+| 2026-12-12 | RF-15: frases equivalentes a "ya" y el recordatorio "por cierto" cuando el usuario pide otra cosa mientras suena un aviso (pedido de Emilio en la prueba manual). |
