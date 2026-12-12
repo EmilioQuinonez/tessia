@@ -1,7 +1,7 @@
 """`uv run tessia-setup`: descarga y genera lo que el agente necesita y no vive en git.
 
 1. Modelos de openWakeWord ("hey jarvis") en `models/openwakeword/` ($0).
-2. Aviso sin internet con la voz de ElevenLabs en `data/sounds/` (gasta caracteres: pide confirmación).
+2. Aviso sin internet y despedidas con la voz de ElevenLabs en `data/sounds/` (gasta caracteres: pide confirmación).
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from tessia.config import (
     ConfigError,
     load_settings,
 )
+from tessia.farewell import FAREWELL_PHRASES, farewell_audio_path
 from tessia.offline import OFFLINE_TEXT, offline_audio_path, write_wav
 
 # Nombre con el que openWakeWord publica el modelo preentrenado
@@ -56,42 +57,52 @@ def synthesize_elevenlabs(text: str, api_key: str, voice_id: str) -> bytes:
         return response.read()
 
 
-def generate_offline_audio(*, assume_yes: bool, force: bool) -> None:
+def voice_assets(data_dir: Path) -> list[tuple[str, Path]]:
+    """Frases que se graban con ElevenLabs: (texto, archivo)."""
+    assets = [(OFFLINE_TEXT, offline_audio_path(data_dir))]
+    assets += [(text, farewell_audio_path(data_dir, i)) for i, text in enumerate(FAREWELL_PHRASES)]
+    return assets
+
+
+def generate_voice_assets(*, assume_yes: bool, force: bool) -> None:
+    """Graba el aviso sin internet y las despedidas que falten, con una sola confirmación para todo."""
     settings = load_settings()
-    path = offline_audio_path(settings.data_dir)
-    if path.exists() and not force:
-        print(f"Aviso sin internet: ya existe ({_show(path)}); usa --force para regenerarlo.")
+    pending = [(text, path) for text, path in voice_assets(settings.data_dir) if force or not path.exists()]
+    if not pending:
+        print(f"Frases grabadas: ya existen en {_show(settings.data_dir / 'sounds')}/; usa --force para regenerarlas.")
         return
     if not settings.elevenlabs_api_key:
-        print("Aviso sin internet: falta ELEVENLABS_API_KEY; Tessia usará la voz local para ese aviso.")
+        print("Frases grabadas: falta ELEVENLABS_API_KEY; Tessia las dirá con la voz local.")
         return
 
-    chars = len(OFFLINE_TEXT)
+    chars = sum(len(text) for text, _ in pending)
     cost = chars / 1000 * ELEVENLABS_USD_PER_1K_CHARS
-    print(f"Aviso sin internet con ElevenLabs: 1 llamada, {chars} caracteres, ≈ ${cost:.4f} USD")
-    print(f"  Texto: «{OFFLINE_TEXT}»")
-    if not assume_yes and input("¿Generarlo? [s/N] ").strip().lower() not in {"s", "si", "sí", "y", "yes"}:
-        print("  Cancelado; Tessia usará la voz local para ese aviso.")
+    print(f"Frases con ElevenLabs: {len(pending)} llamadas, {chars} caracteres, ≈ ${cost:.4f} USD")
+    for text, _ in pending:
+        print(f"  «{text}»")
+    if not assume_yes and input("¿Generarlas? [s/N] ").strip().lower() not in {"s", "si", "sí", "y", "yes"}:
+        print("  Cancelado; Tessia dirá esas frases con la voz local.")
         return
 
-    try:
-        pcm = synthesize_elevenlabs(OFFLINE_TEXT, settings.elevenlabs_api_key, settings.elevenlabs_voice_id)
-    except urllib.error.HTTPError as e:
-        print(f"  ElevenLabs respondió {e.code}: {e.read().decode(errors='replace')[:300]}", file=sys.stderr)
-        raise SystemExit(1) from e
-    write_wav(path, pcm, ELEVENLABS_SAMPLE_RATE)
-    print(f"  Guardado en {_show(path)} ({len(pcm) / 2 / ELEVENLABS_SAMPLE_RATE:.1f} s de audio)")
+    for text, path in pending:
+        try:
+            pcm = synthesize_elevenlabs(text, settings.elevenlabs_api_key, settings.elevenlabs_voice_id)
+        except urllib.error.HTTPError as e:
+            print(f"  ElevenLabs respondió {e.code}: {e.read().decode(errors='replace')[:300]}", file=sys.stderr)
+            raise SystemExit(1) from e
+        write_wav(path, pcm, ELEVENLABS_SAMPLE_RATE)
+        print(f"  {_show(path)} ({len(pcm) / 2 / ELEVENLABS_SAMPLE_RATE:.1f} s)")
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Descarga y genera los recursos locales de Tessia.")
     parser.add_argument("--yes", action="store_true", help="no pedir confirmación antes de gastar")
-    parser.add_argument("--force", action="store_true", help="regenerar el aviso sin internet aunque exista")
+    parser.add_argument("--force", action="store_true", help="regenerar las frases grabadas aunque existan")
     args = parser.parse_args(argv)
 
     try:
         download_wake_word_models()
-        generate_offline_audio(assume_yes=args.yes, force=args.force)
+        generate_voice_assets(assume_yes=args.yes, force=args.force)
     except ConfigError as e:
         print(f"Error de configuración: {e}", file=sys.stderr)
         raise SystemExit(1) from e
