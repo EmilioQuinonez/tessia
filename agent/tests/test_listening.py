@@ -51,7 +51,7 @@ def test_full_conversation_with_follow_up(window: ListeningWindow, clock: FakeCl
     clock.t = 20  # una frase larga no la duerme
     assert window.tick() is False
     window.user_stopped_speaking()
-    window.agent_thinking()
+    window.agent_busy()
     clock.t = 40  # Tessia pensando y respondiendo tampoco
     assert window.tick() is False
     window.agent_listening()  # terminó de responder: empiezan los 6 s
@@ -60,7 +60,7 @@ def test_full_conversation_with_follow_up(window: ListeningWindow, clock: FakeCl
     assert window.is_listening()
     window.user_started_speaking()
     window.user_stopped_speaking()
-    window.agent_thinking()
+    window.agent_busy()
     window.agent_listening()
 
     clock.t = 49.9
@@ -84,7 +84,7 @@ def test_discarded_phrase_still_closes_window(window: ListeningWindow, clock: Fa
 
 def test_events_while_asleep_do_not_wake(window: ListeningWindow, clock: FakeClock):
     window.user_started_speaking()
-    window.agent_thinking()
+    window.agent_busy()
     window.agent_listening()
 
     assert not window.is_listening()
@@ -111,3 +111,41 @@ def test_sleep_now(window: ListeningWindow):
 
     assert not window.is_listening()
     assert window.tick() is False  # dormirse a la fuerza no suena "deja de escuchar"
+
+
+def test_long_reply_after_sent_sound_keeps_listening(window: ListeningWindow, clock: FakeClock):
+    """El bug de la prueba manual: la ventana se acababa mientras Tessia respondía.
+
+    LiveKit: pensando → hablando ("frase enviada") → escuchando → hablando (respuesta), sin volver a "pensando".
+    """
+    window.wake()
+    window.user_started_speaking()
+    window.user_stopped_speaking()
+    window.agent_busy()  # pensando
+    window.agent_busy()  # suena "frase enviada"
+    clock.t = 0.2
+    window.agent_listening()  # termina el sonido
+    clock.t = 1.5
+    window.agent_busy()  # empieza la respuesta, directo a "hablando"
+
+    clock.t = 15  # respuesta larga: sigue escuchando para poder interrumpirla
+    assert window.tick() is False and window.is_listening()
+
+    window.agent_listening()  # ahora sí terminó
+    clock.t = 20.9
+    assert window.tick() is False
+    clock.t = 21
+    assert window.tick() is True
+
+
+def test_resumed_reply_after_false_interruption(window: ListeningWindow, clock: FakeClock):
+    """Un ruido pausa a Tessia (escuchando) y luego reanuda (hablando): la ventana no debe vencer a media frase."""
+    window.wake()
+    window.agent_busy()  # respondiendo
+    clock.t = 3
+    window.agent_listening()  # pausa por falsa interrupción
+    clock.t = 4
+    window.agent_busy()  # reanuda
+
+    clock.t = 12
+    assert window.tick() is False

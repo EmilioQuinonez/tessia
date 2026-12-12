@@ -98,8 +98,8 @@ class WakeController:
             self._window.user_stopped_speaking()
 
     def _on_agent_state(self, ev) -> None:
-        if ev.new_state == "thinking":
-            self._window.agent_thinking()
+        if ev.new_state in ("thinking", "speaking"):
+            self._window.agent_busy()
         elif ev.new_state == "listening":
             self._window.agent_listening()
 

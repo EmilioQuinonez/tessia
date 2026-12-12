@@ -136,3 +136,15 @@ async def test_session_events_drive_the_window(tmp_path: Path, played_frames):
 
     assert controller.window.tick() is False  # hablando y pensando: no se duerme
     await controller.aclose()
+
+
+async def test_speaking_state_counts_as_busy(tmp_path: Path, played_frames):
+    controller, session = make(tmp_path)
+    controller.attach()
+    controller.window.wake()
+
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    controller.window._deadline = 0
+
+    assert controller.window.tick() is False
+    await controller.aclose()

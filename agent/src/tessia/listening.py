@@ -67,12 +67,17 @@ class ListeningWindow:
         if self._awake:
             self._extend()  # si la frase no produce respuesta (p. ej., se descartó), la ventana sigue contando
 
-    def agent_thinking(self) -> None:
+    def agent_busy(self) -> None:
+        """Tessia está pensando o hablando: la ventana no corre.
+
+        Ojo: LiveKit puede pasar de "escuchando" a "hablando" sin pasar por "pensando" (después de un sonido
+        corto como "frase enviada", o al reanudar tras una falsa interrupción). Por eso cuenta también "hablando".
+        """
         if self._awake:
             self._replying = True
 
     def agent_listening(self) -> None:
-        """Tessia terminó de responder: empieza la ventana de seguimiento."""
+        """Tessia terminó de hablar: empieza la ventana de seguimiento."""
         if self._replying:
             self._replying = False
             self._extend()
