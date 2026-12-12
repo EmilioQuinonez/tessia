@@ -195,7 +195,7 @@ Cambiar de proveedor es cambiar la configuración, no el agente. El experimento 
 
 ### 4.2 Herramientas
 
-Una **herramienta** es una acción que el LLM puede decidir ejecutar ("pon un timer de 5 minutos" → `poner_timer(minutos=5)`).
+Una **herramienta** es una acción que el LLM puede decidir ejecutar ("pon un timer de 5 minutos" → `set_timer(minutes=5)`).
 El LLM recibe la lista de herramientas disponibles y elige cuál usar **en la misma llamada** en la que genera la respuesta
 (una sola llamada por turno, a diferencia de la v1). Hay dos tipos ([ADR-07](#adr-07--herramientas-internas-nativas-y-mcp-para-integraciones)):
 
@@ -206,7 +206,7 @@ El LLM recibe la lista de herramientas disponibles y elige cuál usar **en la mi
 
 Para el LLM ambos tipos son iguales: herramientas con nombre, descripción y parámetros.
 
-### 4.3 Estructura del agente (propuesta)
+### 4.3 Estructura del agente
 
 ```
 agent/
@@ -216,7 +216,9 @@ agent/
 │   ├── main.py             # punto de entrada: crea la sesión de LiveKit
 │   ├── config.py           # lee el .env de la raíz y elige proveedores
 │   ├── prompts.py          # personalidad e instrucciones de Tessia
-│   ├── providers/          # adaptadores propios (p. ej. mlx-whisper)
+│   ├── stt_filter.py       # descarta transcripciones dudosas (RF-04)
+│   ├── metrics.py          # métricas por turno y log de desarrollo
+│   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro
 │   └── tools/              # herramientas internas (timers, hora…); no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
 ```

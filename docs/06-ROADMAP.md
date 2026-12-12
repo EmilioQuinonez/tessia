@@ -17,7 +17,7 @@ Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([
 | Fase | Objetivo | Fecha | Estado |
 |---|---|---|---|
 | **0** | Bases: repo, experimento de voz y documentos | 2026-11-25 → 2026-12-12 | ✅ Completado |
-| **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-31 | 📝 Planeado |
+| **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-31 | 🔬 En curso |
 | Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | 📝 Planeado |
 | **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
 | **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 📝 Planeado |
@@ -61,7 +61,7 @@ gantt
 | Requisitos | RF-01–RF-15, RF-27 · RNF-05–RNF-07, RNF-10–RNF-12 |
 | Entregables | `agent/` con uv ([estructura propuesta](03-ARQUITECTURA.md#43-estructura-del-agente-propuesta)) · wake word preentrenado ("hey jarvis") · herramientas de hora y timers · filtro de transcripciones · aviso sin internet · registro de métricas por turno ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)) · tests y hooks de pre-commit · `05-SETUP.md` · `.env.example` en la raíz |
 | Terminado cuando | Todos los Must de la fase pasan su verificación ([plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito)) y el guion de voz está en el PR de cierre |
-| Antes de empezar | Instalar uv · copiar el `.env` del experimento 01 a la raíz |
+| Entrega | 3 PR: 1) base y conversación · 2) hora y timers · 3) wake word, ventana de seguimiento y aviso sin internet |
 
 ### Experimento 02 — Wake word "Tessia"
 
