@@ -39,3 +39,6 @@ jobs:
 
       - name: Tests
         run: uv run pytest
+
+      - name: Cobertura de herramientas (RNF-10, ≥ 80 %)
+        run: uv run coverage report --include="src/tessia/tools/*" --fail-under=80
