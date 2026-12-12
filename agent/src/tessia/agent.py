@@ -22,7 +22,7 @@ from livekit.agents.voice import SpeechHandle
 from livekit.agents.voice.events import AgentStateChangedEvent
 
 from tessia.prompts import INSTRUCTIONS
-from tessia.sounds import TIMER_CHIME, play
+from tessia.sounds import SENT_SOUND, TIMER_CHIME, play
 from tessia.tools.clock import Clock
 from tessia.tools.timers import (
     AlarmManager,
@@ -71,7 +71,13 @@ class Tessia(Agent):
             with contextlib.suppress(asyncio.CancelledError):
                 await self._watcher
 
+    @property
+    def alarm_ringing(self) -> bool:
+        return self._alarms.ringing
+
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
+        # Indicador de "frase enviada": Tessia ya tiene tu frase y está pensando la respuesta
+        self.session.say("", audio=play(SENT_SOUND), add_to_chat_ctx=False)
         if self._alarms.ringing:
             turn_ctx.add_message(role="system", content=ALARM_NOTE.format(timers=self._alarms.describe_ringing()))
             self._reminder_pending = True
