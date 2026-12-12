@@ -219,7 +219,7 @@ agent/
 │   ├── prompts.py          # personalidad e instrucciones de Tessia
 │   ├── stt_filter.py       # descarta transcripciones dudosas (RF-04)
 │   ├── metrics.py          # métricas por turno y log de desarrollo
-│   ├── sounds.py           # sonidos cortos generados con numpy (aviso de timer, despertar, frase enviada, dormir)
+│   ├── sounds.py           # sonidos tipo marimba generados con numpy (aviso de timer, despertar, frase enviada, dormir)
 │   ├── listening.py        # cuándo escucha Tessia: wake word y ventana de seguimiento
 │   ├── wake_word.py        # detector de openWakeWord y filtro de la entrada de audio (ADR-18)
 │   ├── wake_controller.py  # conecta el wake word con la sesión: sonidos e internet

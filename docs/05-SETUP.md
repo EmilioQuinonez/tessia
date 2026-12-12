@@ -84,9 +84,9 @@ uv run tessia console
   | Sonido | Significa |
   |---|---|
   | Dos notas subiendo | Te escuchó: despertó |
-  | Una nota corta y suave | Recibió tu frase y está pensando |
+  | Un golpe corto y suave | Recibió tu frase y está pensando |
   | Dos notas bajando | Dejó de escuchar; hay que volver a decir el wake word |
-  | Tres notas subiendo | Terminó un timer |
+  | Cuatro notas subiendo | Terminó un timer |
 - Qué puedes pedirle hoy: conversar, la hora y la fecha, y timers ("pon un timer de 10 minutos para la pasta",
   "¿cuánto le falta a la pasta?", "cancela todos los timers"). Cuando suena un aviso, "ya" lo detiene.
 - `Ctrl+C` para salir.
