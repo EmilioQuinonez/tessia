@@ -43,6 +43,14 @@ class Timer:
             return f"el timer {_with_de(self.name)}"
         return f"el timer de {format_duration(self.duration_s)}"
 
+    def matches(self, name: str) -> bool:
+        """¿"pasta" se refiere a este timer ("la pasta")? Sin importar acentos ni mayúsculas."""
+        wanted = normalize(_clean_name(name) or "")
+        if not wanted or not self.name:
+            return False
+        own = normalize(self.name)
+        return wanted == own or wanted in own or own in wanted
+
 
 def _with_de(name: str) -> str:
     """ "de" + nombre, con la contracción del español: "el arroz" → "del arroz"."""
@@ -122,7 +130,7 @@ class TimerManager:
         exact = [t for t in self.active() if t.name and normalize(t.name) == wanted]
         if exact:
             return exact
-        return [t for t in self.active() if t.name and (wanted in normalize(t.name) or normalize(t.name) in wanted)]
+        return [t for t in self.active() if t.matches(name)]
 
     def resolve(self, name: str | None) -> Timer:
         """Un solo timer, por nombre o porque solo hay uno. Si no queda claro, lanza un error que lo explica."""
@@ -191,6 +199,21 @@ class AlarmManager:
     @property
     def ringing(self) -> bool:
         return bool(self._alarms)
+
+    def ringing_timers(self) -> list[Timer]:
+        """Timers ya terminados cuyo aviso sigue sonando."""
+        return [timer for alarm in self._alarms for timer in alarm.timers]
+
+    def describe_ringing(self) -> str:
+        """ "el timer de la pasta" (o varios unidos con "y"); vacío si no suena nada."""
+        timers = self.ringing_timers()
+        return _join_labels(timers) if timers else ""
+
+    def postpone(self) -> None:
+        """La siguiente repetición de cada aviso suena dentro de `repeat_s` (p. ej., después del "por cierto")."""
+        next_at = self._clock() + self._repeat_s
+        for alarm in self._alarms:
+            alarm.next_at = max(alarm.next_at, next_at)
 
     def start(self, timers: list[Timer]) -> Alarm | None:
         """Los timers que terminan juntos se avisan en un solo mensaje (CU-03, flujo 1b)."""
