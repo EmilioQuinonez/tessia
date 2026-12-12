@@ -1,0 +1,122 @@
+# 06 — Roadmap
+
+| Campo | Valor |
+|---|---|
+| Estado | 📝 Borrador |
+| Última actualización | 2026-12-12 |
+| Relacionados | [Visión](01-VISION.md) · [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Plan de calidad](04-PLAN-CALIDAD.md) |
+
+Fases de Tessia v2: qué entrega cada una, cuándo se considera terminada y en qué estado va.
+Se actualiza al empezar o terminar una fase ([convenciones §5](00-CONVENCIONES.md#5-cuándo-se-actualiza-cada-cosa)).
+
+Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([SRS §2](02-SRS.md#2-objetivos-smart)).
+**MVP: 2027-01-31.**
+
+## 1. Resumen
+
+| Fase | Objetivo | Fecha | Estado |
+|---|---|---|---|
+| **0** | Bases: repo, experimento de voz y documentos | 2026-11-25 → 2026-12-12 | ✅ Completado |
+| **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-31 | 📝 Planeado |
+| Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | 📝 Planeado |
+| **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
+| **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 📝 Planeado |
+| **4** | Memoria, speaker ID y perfiles de la familia | Después del MVP | 📝 Planeado |
+| **5** | App del teléfono y proactividad | Después del MVP | 📝 Planeado |
+
+La fase 2 se numeró antes de volverse opcional; se conserva el número para no romper las referencias del SRS.
+
+```mermaid
+gantt
+    title Tessia v2 — camino al MVP
+    dateFormat YYYY-MM-DD
+    axisFormat %d %b
+    section Fases
+    Fase 0 · Bases                  :done,    f0, 2026-11-25, 2026-12-12
+    Fase 1 · Agente en consola      :         f1, 2026-12-13, 2026-12-31
+    Experimento 02 · Wake word      :         e2, 2026-12-20, 2027-01-15
+    Fase 3 · Integraciones          :         f3, 2027-01-01, 2027-01-31
+    section Hitos
+    OBJ-01                          :milestone, 2026-12-31, 0d
+    OBJ-02                          :milestone, 2027-01-15, 0d
+    MVP (OBJ-03, OBJ-04, OBJ-05)    :milestone, 2027-01-31, 0d
+```
+
+## 2. Fases
+
+### Fase 0 — Bases ✅
+
+| Campo | Contenido |
+|---|---|
+| Objetivo | Validar el stack de voz y documentar qué se va a construir y por qué |
+| Entregables | Repo v2 con plantilla de PR · [experimento 01](experimentos/01-latencia-voz.md) · convenciones, visión, SRS, arquitectura, plan de calidad y este roadmap |
+| Terminado cuando | El stack está medido (~2.0–2.5 s de latencia) y los documentos 00–04 y 06 existen |
+| PR | #1, #2 (repo) · #3 (experimento 01) · #4 (convenciones) · #5 (arquitectura) · #6, #7 (visión y SRS) · este PR |
+
+### Fase 1 — Agente en consola
+
+| Campo | Contenido |
+|---|---|
+| Objetivo | [OBJ-01](02-SRS.md#2-objetivos-smart): Tessia funciona en la consola de la Mac con wake word preentrenado, conversación, hora y timers |
+| Requisitos | RF-01–RF-15, RF-27 · RNF-05–RNF-07, RNF-10–RNF-12 |
+| Entregables | `agent/` con uv ([estructura propuesta](03-ARQUITECTURA.md#43-estructura-del-agente-propuesta)) · wake word preentrenado ("hey jarvis") · herramientas de hora y timers · filtro de transcripciones · aviso sin internet · registro de métricas por turno ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)) · tests y hooks de pre-commit · `05-SETUP.md` · `.env.example` en la raíz |
+| Terminado cuando | Todos los Must de la fase pasan su verificación ([plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito)) y el guion de voz está en el PR de cierre |
+| Antes de empezar | Instalar uv · copiar el `.env` del experimento 01 a la raíz |
+
+### Experimento 02 — Wake word "Tessia"
+
+| Campo | Contenido |
+|---|---|
+| Objetivo | [OBJ-02](02-SRS.md#2-objetivos-smart) / RNF-03: ≥ 90 % de detección y ≤ 1 falso despertar por cada 10 h |
+| Entregables | `docs/experimentos/02-wake-word-tessia.md` (primero el plan) · modelo de openWakeWord entrenado con muestras sintéticas en español |
+| Terminado cuando | Cumple las métricas, o se documenta por qué no y qué sigue. Si cumple, sustituye al preentrenado en el agente |
+
+### Fase 2 — Satélite *(opcional, fuera del MVP)*
+
+| Campo | Contenido |
+|---|---|
+| Objetivo | OBJ-09: un satélite en un cuarto, conectado al mismo cerebro |
+| Requisitos | RF-24–RF-26 (Could) |
+| Condición | Comprar el hardware (**por definir**; recomendado: Raspberry Pi con micrófono con cancelación de eco) |
+
+### Fase 3 — Integraciones
+
+| Campo | Contenido |
+|---|---|
+| Objetivo | OBJ-04 (y OBJ-06 si se compra el foco) |
+| Requisitos | RF-16–RF-23, RF-39 · RNF-02 |
+| Orden propuesto | 1. Clima y búsqueda (herramientas internas, las más simples) · 2. Calendario (servidor MCP con CalDAV) · 3. Agente de la Mac: Apple Music, Recordatorios y RF-39 · 4. Foco Matter, si ya se compró |
+| Terminado cuando | Todos los Must de la fase pasan su verificación |
+
+### Cierre del MVP — 2027-01-31
+
+OBJ-03 (latencia en 50 turnos), OBJ-04 (integraciones) y OBJ-05 (50 peticiones con ≥ 3 personas),
+verificados según el [plan de calidad §6](04-PLAN-CALIDAD.md#cierre-del-mvp-obj-03-obj-05).
+
+### Fases 4 y 5 — Después del MVP
+
+Se detallan al llegar. Fase 4: RF-28–RF-30 (memoria, speaker ID, permisos por persona).
+Fase 5: RF-31 y RF-32 (detalle al teléfono, brief matutino, avisos y rutinas).
+
+## 3. En pausa
+
+Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-de-archivo)):
+
+| Experimento por definir | Se retoma cuando |
+|---|---|
+| STT en la nube con ElevenLabs Scribe Realtime | Se decida el servidor 24/7 |
+| Agente en una Raspberry Pi | Se decida comprar el servidor |
+
+## 4. Riesgos del calendario
+
+| Riesgo | Mitigación |
+|---|---|
+| La fase 1 cae en vacaciones de fin de año (2026-12-13 → 2026-12-31) | Las piezas de voz ya están validadas en el experimento 01; el trabajo nuevo es la estructura del agente y los timers |
+| La fase 3 tiene 6 integraciones en un mes | Orden de menor a mayor riesgo; el foco depende de una compra y no bloquea el MVP |
+| El experimento 02 no alcanza las métricas | El MVP puede cerrar con el wake word preentrenado; OBJ-02 se reporta como no cumplido con su análisis |
+
+## 5. Historial de cambios
+
+| Fecha | Cambio |
+|---|---|
+| 2026-12-12 | Primera versión (borrador). |
