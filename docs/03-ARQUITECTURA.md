@@ -1,0 +1,347 @@
+# 03 — Arquitectura v2
+
+| Campo | Valor |
+|---|---|
+| Estado | 📝 Borrador |
+| Última actualización | 2026-12-11 |
+| Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [Experimento 01](experimentos/01-latencia-voz.md) · [Convenciones](00-CONVENCIONES.md) |
+
+Cómo está construida Tessia v2: sus piezas, cómo fluye una conversación, qué corre en cada dispositivo
+y por qué se tomó cada decisión.
+
+**Alcance de este documento.** Lo que se construye ahora (**agente de voz en consola**, con herramientas internas)
+se describe a detalle. Lo que viene después (cliente web, satélites, memoria, speaker ID, app del teléfono)
+se describe en alto nivel y se detallará cuando le toque, para no diseñar sobre supuestos.
+
+> Este documento se escribió antes que `01-VISION.md` y `02-SRS.md` porque las decisiones técnicas del
+> experimento 01 estaban frescas y son las que desbloquean el código. Cuando exista el SRS, los ADR se
+> enlazarán con sus requisitos (`RF-xx`, `RNF-xx`).
+
+## 1. Vista general
+
+Tessia es **un solo cerebro** (el *agente*) al que se conectan distintos **clientes** (dispositivos con micrófono
+y bocina). El agente escucha, entiende, decide, actúa con **herramientas** y responde con voz.
+
+```mermaid
+flowchart LR
+    subgraph Clientes
+        C1[Consola de la Mac<br/>AirPods]
+        C2[Navegador / iPhone<br/>futuro]
+        C3[Satélites por cuarto<br/>futuro]
+    end
+
+    subgraph Agente["Agente Tessia (Python · LiveKit Agents)"]
+        V[VAD + detector de turnos]
+        S[STT]
+        L[LLM]
+        T[TTS]
+        HI[Herramientas internas<br/>timers, hora]
+    end
+
+    subgraph Integraciones["Servidores MCP (futuro)"]
+        M1[Home Assistant<br/>foco Matter]
+        M2[Calendario iCloud<br/>CalDAV]
+        M3[Agente en la Mac<br/>Apple Music, Recordatorios, Atajos]
+    end
+
+    subgraph Nube
+        N1[Claude Haiku 5.5]
+        N2[ElevenLabs v4 Turbo]
+    end
+
+    subgraph Infra["Infraestructura (Docker, futuro)"]
+        I1[Servidor LiveKit]
+        I2[Postgres + pgvector]
+    end
+
+    C1 --- Agente
+    C2 --- I1 --- Agente
+    C3 --- I1
+    L --> N1
+    T --> N2
+    L --> HI
+    L --> Integraciones
+    Agente -.-> I2
+```
+
+| Componente | Qué hace | Estado |
+|---|---|---|
+| **Agente** (`agent/`) | Orquesta la conversación: audio → texto → razonamiento → acciones → voz | Por construir (siguiente paso) |
+| **Clientes** | Capturan el micrófono y reproducen la voz | Consola ✅ validada en el experimento 01; web y satélites después |
+| **Herramientas internas** | Acciones propias de Tessia, sin dependencias externas | Por construir |
+| **Servidores MCP** (`tools/`) | Integraciones con otros sistemas, cada una en su propio proceso | Fase 3 del roadmap |
+| **Infraestructura** (`infra/`) | Servidor LiveKit (para clientes remotos) y base de datos (memoria) | Cuando llegue el cliente web / la memoria |
+| **Servicios en la nube** | LLM y voz | Validados en el experimento 01 |
+
+## 2. Flujo de un turno de voz
+
+Todo el flujo funciona **en streaming**: cada etapa empieza a trabajar con lo primero que recibe,
+sin esperar a que la anterior termine. Así Tessia empieza a hablar mientras el LLM todavía está generando.
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant VAD as VAD + turnos
+    participant STT
+    participant LLM as Claude Haiku
+    participant H as Herramientas
+    participant TTS as ElevenLabs
+
+    U->>VAD: habla
+    Note over VAD: 0.55 s de silencio<br/>+ detector de turnos
+    VAD->>STT: fin de turno (audio)
+    STT->>LLM: texto
+    opt Si necesita actuar
+        LLM->>H: llamada a herramienta
+        H-->>LLM: resultado
+    end
+    LLM-->>TTS: tokens (streaming)
+    TTS-->>U: audio (streaming)
+    U-)VAD: interrumpe (barge-in)
+    VAD-)TTS: cancelar reproducción
+```
+
+### Presupuesto de latencia (medido en el experimento 01, 2026-11-25)
+
+| Etapa | Tiempo | Notas |
+|---|---|---|
+| Silencio mínimo del VAD | 550 ms | Decisión de Emilio: preferir no ser interrumpido ([ADR-13](#adr-13--silencio-mínimo-del-vad-de-055-s)) |
+| Fin de turno + STT (mlx-whisper turbo) | ~700–850 ms | **Cuello de botella** junto con el VAD |
+| LLM a la primera oración | ~450–550 ms | Haiku 5.5, effort `low` |
+| TTS al primer audio | ~200–250 ms | ElevenLabs v4 Turbo |
+| **Total desde la última palabra** | **~2.0–2.5 s** | Se percibe inmediata |
+
+### Interrupción (barge-in)
+
+Si el usuario habla mientras Tessia responde, el VAD lo detecta, LiveKit **cancela** la reproducción y la generación
+pendiente, y el nuevo turno empieza. Validado en el experimento 01 sin necesidad de LiveKit Cloud.
+
+### Estilo de las respuestas
+
+Respuestas habladas de **1–2 oraciones** que **empiezan con una frase corta** ("Claro.", "Con gusto.").
+La frase corta llega rápido a la TTS y hace que la respuesta se sienta inmediata. Si la respuesta es larga
+(una receta, una lista), Tessia resume en voz y, a futuro, manda el detalle a la pantalla o al teléfono.
+
+## 3. Despliegue: qué corre dónde
+
+### Hoy (desarrollo)
+
+Todo corre en la **MacBook Pro M3 Pro** (18 GB). No se necesita comprar hardware ni levantar Docker.
+
+| Pieza | Dónde | Cómo |
+|---|---|---|
+| Agente | MacBook, **nativo** | `uv run` en modo consola |
+| Audio | AirPods Pro | La Mac está cerrada en el dock: su micrófono interno está apagado |
+| VAD, detector de turnos, STT | MacBook (local) | Silero, detector multilingüe de LiveKit, mlx-whisper (GPU de Apple Silicon) |
+| LLM y TTS | Nube | Anthropic y ElevenLabs |
+
+### Futuro (servidor 24/7)
+
+El servidor que estará siempre encendido **no está decidido** (no hay presupuesto para comprarlo por ahora;
+ver [ADR-08](#adr-08--el-agente-no-depende-de-un-hardware-específico)). El agente se diseña para moverse sin reescribirse:
+
+| Opción | STT | Ventajas | Desventajas |
+|---|---|---|---|
+| **Raspberry Pi 5 + SSD** (recomendada) | Nube (Scribe Realtime) | Barata, bajo consumo, 24/7 | La voz del usuario sale de casa; requiere validar (experimentos 02 y 03) |
+| **Mac mini M6** | Local (mlx-whisper) | Todo local, acceso nativo a Apple | Desde $19,999 MXN ([fuente](https://www.apple.com/mx/shop/buy-mac/mac-mini), consultado 2026-11-25) |
+| **PC de escritorio** | Local (Whisper en GPU NVIDIA) | Ya existe | No puede estar prendida 24/7 |
+| **Nube (p. ej. AWS)** | Nube | Sin comprar hardware | Ver [ADR-08](#adr-08--el-agente-no-depende-de-un-hardware-específico) |
+
+En cualquier opción hace falta **algo dentro de la casa** para controlar dispositivos locales (Home Assistant, Matter).
+
+## 4. Interfaces entre componentes
+
+### 4.1 Proveedores intercambiables
+
+STT, LLM y TTS se usan **a través de las interfaces de LiveKit Agents** (`stt.STT`, `llm.LLM`, `tts.TTS`).
+Cambiar de proveedor es cambiar la configuración, no el agente. El experimento 01 validó que un proveedor propio
+(el adaptador de mlx-whisper) funciona detrás de esa interfaz.
+
+| Pieza | Principal | Alternativa / respaldo | Cómo se elige |
+|---|---|---|---|
+| STT | mlx-whisper large-v3-turbo + prompt de vocabulario | ElevenLabs Scribe Realtime | Variable de entorno, según el servidor |
+| LLM | Claude Haiku 5.5 | Ollama `qwen2.5:3b` sin internet (futuro, [ADR-11](#adr-11--sin-modo-offline-en-el-mvp-respaldo-con-ollama-después)) | `FallbackAdapter` de LiveKit |
+| TTS | ElevenLabs v4 Turbo | Kokoro `ef_dora` (local) | `FallbackAdapter` de LiveKit |
+
+### 4.2 Herramientas
+
+Una **herramienta** es una acción que el LLM puede decidir ejecutar ("pon un timer de 5 minutos" → `poner_timer(minutos=5)`).
+El LLM recibe la lista de herramientas disponibles y elige cuál usar **en la misma llamada** en la que genera la respuesta
+(una sola llamada por turno, a diferencia de la v1). Hay dos tipos ([ADR-07](#adr-07--herramientas-internas-nativas-y-mcp-para-integraciones)):
+
+| Tipo | Ejemplos | Dónde vive | Cómo se conecta |
+|---|---|---|---|
+| **Interna** | Timers, hora y fecha | Dentro del agente (`agent/`) | Funciones de Python con `@function_tool` |
+| **Integración (MCP)** | Foco (Home Assistant), calendario (CalDAV), Apple Music y Recordatorios (Mac) | Proceso aparte (`tools/` o de terceros) | Protocolo MCP; el agente descubre sus herramientas al conectarse |
+
+Para el LLM ambos tipos son iguales: herramientas con nombre, descripción y parámetros.
+
+### 4.3 Estructura del agente (propuesta)
+
+```
+agent/
+├── pyproject.toml          # dependencias (uv)
+├── uv.lock                 # versiones exactas
+├── src/tessia/
+│   ├── main.py             # punto de entrada: crea la sesión de LiveKit
+│   ├── config.py           # lee el .env de la raíz y elige proveedores
+│   ├── prompts.py          # personalidad e instrucciones de Tessia
+│   ├── providers/          # adaptadores propios (p. ej. mlx-whisper)
+│   └── tools/              # herramientas internas (timers, hora…); no confundir con tools/ de la raíz (MCP)
+└── tests/                  # pytest
+```
+
+## 5. Datos y almacenamiento
+
+| Dato | Dónde | Retención | Estado |
+|---|---|---|---|
+| Audio del micrófono | Solo en memoria mientras se procesa | **No se guarda** | Desde el inicio |
+| Transcripciones y respuestas | Historial en memoria de la sesión | Se pierde al cerrar la sesión | Desde el inicio |
+| Métricas de latencia | Logs locales | Por definir en el plan de calidad | Desde el inicio |
+| Timers | Memoria del agente (se pierden si el agente se reinicia) | Hasta que suenan | Con las herramientas internas |
+| Recordatorios | Recordatorios de Apple (iCloud), vía la Mac | Los maneja el usuario en su app | Con el servidor MCP de la Mac ([ADR-15](#adr-15--recordatorios-en-la-app-de-apple-por-ahora)) |
+| Memoria por persona, resumen diario | Postgres + pgvector | Por definir en el SRS (`RI-xx`) | Fase 4 |
+
+## 6. Seguridad y privacidad
+
+- **Qué sale de casa hoy**: el **texto** de cada turno va a Anthropic (LLM) y a ElevenLabs (TTS).
+  El **audio** no sale mientras el STT sea local. Con Scribe (servidor en la Pi), el audio sí saldría, y solo mientras se habla.
+- **Claves de API** en un solo `.env` en la raíz, nunca en el repo ([convenciones §7](00-CONVENCIONES.md#7-variables-de-entorno)).
+- **Acciones sensibles** (enviar correo o mensajes, comprar) requieren **confirmación verbal**; a futuro, también speaker ID.
+- **Gasto controlado**: el agente registra caracteres de TTS y tokens del LLM para estimar el costo.
+
+## 7. Decisiones de arquitectura (ADR)
+
+Formato: contexto → decisión → alternativas descartadas → consecuencias.
+
+### ADR-01 — Núcleo en Python con LiveKit Agents
+
+- **Contexto**: la v1 tenía cliente de voz en Python y backend en TypeScript que solo hacía de proxy; resolvía a mano
+  VAD, turnos y reproducción, sin streaming real ni interrupciones.
+- **Decisión**: un solo núcleo en **Python con LiveKit Agents 1.9** (self-hosted).
+- **Alternativas**: seguir con Python + TypeScript (dos lenguajes sin beneficio); Pipecat (similar, menos soporte
+  para conectar varios dispositivos a un mismo "cuarto"); orquestación propia (rehacer lo que LiveKit ya resuelve).
+- **Consecuencias**: streaming, VAD, turnos, barge-in y cancelación de eco ya resueltos; dependencia de las versiones
+  de LiveKit (en 1.9 hay APIs obsoletas que migrar: modo `console` → `lk agent console`, `turn_detector` → `inference.TurnDetector`).
+  TypeScript queda para el dashboard. Respaldo: [experimento 01](experimentos/01-latencia-voz.md).
+
+### ADR-02 — Una sola llamada al LLM por turno
+
+- **Contexto**: la v1 hacía dos llamadas (detectar intención en JSON + generar respuesta): doble latencia y JSON frágil.
+- **Decisión**: una sola llamada por turno; las acciones se resuelven con **herramientas** (tool use) del LLM.
+- **Alternativas**: clasificar la intención primero (más lento y frágil).
+- **Consecuencias**: menor latencia; la lógica de "qué hacer" vive en las descripciones de las herramientas.
+
+### ADR-03 — Streaming de punta a punta y respuestas cortas
+
+- **Contexto**: en la v1 el cliente esperaba la respuesta completa y la TTS sintetizaba todo antes de reproducir.
+- **Decisión**: todas las etapas en streaming; respuestas de 1–2 oraciones que empiezan con una frase corta.
+- **Consecuencias**: ~2.0–2.5 s desde la última palabra, percibido como inmediato. Respuestas largas → resumen en voz.
+
+### ADR-04 — STT intercambiable según el servidor
+
+- **Contexto**: el STT es la pieza más pesada que queda en local y la más sensible al hardware.
+- **Decisión**: **mlx-whisper large-v3-turbo + prompt de vocabulario** en Apple Silicon (4.9 % WER, ~716 ms);
+  **ElevenLabs Scribe Realtime** si el servidor no tiene potencia (Raspberry Pi), pendiente del experimento 02.
+- **Alternativas**: Whisper small (rápido, pero no entiende "Tessia"); Vosk (falsos positivos en la v1).
+- **Consecuencias**: hay que filtrar alucinaciones de Whisper con audio muy bajo (probabilidad de "no voz").
+
+### ADR-05 — Voz en la nube: ElevenLabs v4 Turbo, Kokoro de respaldo
+
+- **Contexto**: la prioridad es que la voz suene natural y con emociones.
+- **Decisión**: **ElevenLabs v4 Turbo** (`eleven_v4_turbo`, ~240 ms); **Kokoro `ef_dora`** local como respaldo.
+- **Alternativas**: Chatterbox (≈4× más lento que tiempo real en la Mac, ruidos); Piper (calidad baja); ninguna local maneja emociones.
+- **Consecuencias**: la voz es ~85 % del costo (~$6 USD/mes en uso ligero; ver experimento 01 §12.5).
+
+### ADR-06 — LLM: Claude Haiku 5.5
+
+- **Decisión**: `claude-haiku-5-5`, thinking adaptativo, effort `low` (~580 ms a la primera oración).
+- **Alternativas**: modelo local de 9B como principal (la inteligencia fue un tope de la v1).
+- **Consecuencias**: costo de centavos al mes con caché del prompt; requiere internet (ver ADR-11).
+  El plugin de Anthropic de LiveKit exige el SDK `anthropic` 1.x y no expone `thinking`/`effort`: se pasan con `extra_kwargs`.
+
+### ADR-07 — Herramientas internas nativas y MCP para integraciones
+
+- **Contexto**: en la v1 cada comando estaba repetido en el prompt, en una lista permitida y en un `switch`: no escalaba.
+  MCP (Model Context Protocol) es un estándar para conectar herramientas a un LLM como procesos independientes.
+- **Decisión**: herramientas **propias y simples** (timers, hora) como **funciones nativas del agente**;
+  **integraciones externas** (Home Assistant, calendario, Apple Music) como **servidores MCP**.
+- **Alternativas**: todo por MCP (un proceso y un salto extra incluso para "¿qué hora es?"); todo nativo
+  (el agente se acopla a cada integración y no se aprovechan servidores MCP existentes).
+- **Consecuencias**: lo frecuente es rápido; agregar una integración no toca el agente; un servidor MCP puede correr
+  en otra máquina (p. ej. Apple Music en la Mac).
+
+### ADR-08 — El agente no depende de un hardware específico
+
+- **Contexto**: no hay presupuesto para comprar el servidor 24/7 por ahora (2026-12-11). La PC no puede estar prendida
+  todo el día. AWS ofrece un plan Free para cuentas nuevas: hasta $200 USD en créditos por un máximo de 6 meses
+  ([fuente](https://www.techplained.com/aws-free-tier-guide), consultado 2026-12-11).
+- **Decisión**: desarrollar en la MacBook; el agente se configura por variables de entorno (proveedores) para poder
+  moverlo a la Pi, una Mac mini o la nube sin reescribirlo. La elección del servidor se pospone.
+- **Alternativas**: AWS como servidor definitivo (descartado: es temporal, la voz en tiempo real necesita una instancia
+  siempre encendida que después se paga, y el control de la casa necesita algo dentro de la red local).
+  AWS queda como opción para **pruebas temporales** o servicios auxiliares (avisos push, respaldos).
+- **Consecuencias**: mientras no haya servidor, Tessia solo funciona con la Mac encendida. Los experimentos 02 y 03 se retoman
+  cuando se vaya a decidir el servidor.
+
+### ADR-09 — Docker solo para infraestructura
+
+- **Contexto**: en Mac, Docker corre dentro de una máquina virtual Linux sin acceso a la GPU de Apple Silicon
+  ni al micrófono y las bocinas.
+- **Decisión**: el agente corre **nativo** en desarrollo; **LiveKit server y Postgres** irán en `infra/docker-compose.yml`
+  cuando se necesiten (cliente web, memoria). El agente tendrá un `Dockerfile` para servidores Linux.
+- **Alternativas**: agente en Docker también en la Mac (sin mlx-whisper ni audio local).
+- **Consecuencias**: por ahora no hace falta instalar Docker. Recomendado en Mac: OrbStack (más ligero que Docker Desktop).
+
+### ADR-10 — Primer cliente: consola
+
+- **Decisión**: el agente arranca en **modo consola** (micrófono y bocinas de la Mac), como en el experimento 01.
+- **Alternativas**: empezar con el cliente web (requiere LiveKit server en Docker desde el día uno).
+- **Consecuencias**: arranque más simple; el cliente web será el siguiente entregable y permitirá usar Tessia desde el iPhone en la red local.
+
+### ADR-11 — Sin modo offline en el MVP; respaldo con Ollama después
+
+- **Contexto**: sin internet no hay Claude ni ElevenLabs. Kokoro (TTS) y mlx-whisper (STT) ya funcionan sin internet.
+- **Decisión**: el MVP **no** tiene modo offline: sin conexión, Tessia avisa con un audio pregrabado.
+  **Después** del agente base se agregará un **modo degradado** con Ollama (`qwen2.5:3b`, el modelo de la v1)
+  mediante el `FallbackAdapter` de LiveKit, limitado a **comandos básicos** (luz, timers, hora).
+  El modelo exacto se elige al implementarlo: se parte de `qwen2.5:3b` y se compara con modelos pequeños más recientes.
+- **Alternativas**: offline completo desde el inicio (más trabajo antes de tener un agente funcional).
+- **Consecuencias**: un modelo de 3B ocupa ~2–3 GB de RAM: cabe en la Mac y la PC, y quizá en una Raspberry Pi 5 (lento; sin medir).
+  Con 3B el uso de herramientas es menos confiable: hay que probarlo con los comandos básicos.
+  Su valor principal: controlar la casa (Home Assistant es local) aunque se caiga el internet.
+
+### ADR-12 — uv para gestionar Python
+
+- **Contexto**: en el experimento 01 se usó venv + `requirements.txt` y hubo conflictos de versiones (p. ej. el SDK `anthropic` 1.x).
+- **Decisión**: **uv** (Astral) con `pyproject.toml` + `uv.lock` en `agent/`. Python 3.11, instalado por uv.
+- **Alternativas**: venv + pip (ya conocido, pero sin lockfile nativo y más lento); Poetry (más lento, menos estándar hoy).
+- **Consecuencias**: instalaciones idénticas en la Mac, la PC y el futuro servidor (facilita migrar); se usan
+  `uv add`, `uv sync` y `uv run`. El experimento 01 queda con venv (código congelado).
+
+### ADR-13 — Silencio mínimo del VAD de 0.55 s
+
+- **Decisión**: se mantiene en 0.55 s junto con el detector de turnos multilingüe.
+- **Alternativas**: ~0.3 s (ahorra ~250 ms, pero Tessia interrumpiría en pausas a media frase).
+- **Consecuencias**: Emilio prefiere no ser interrumpido; se puede ajustar si en el uso diario se percibe lenta.
+
+### ADR-14 — Funciones de Apple a través de un agente en la Mac
+
+- **Contexto**: Apple Music y Atajos solo se controlan desde un dispositivo Apple; iOS no permite agentes permanentes en segundo plano.
+- **Decisión**: un **servidor MCP en la Mac** ofrece Apple Music, Recordatorios y Atajos cuando la Mac está encendida.
+  Lo esencial no depende de ella: foco vía Home Assistant (Matter), calendario vía CalDAV y correo vía IMAP.
+  El iPhone es cliente, no ejecutor.
+- **Consecuencias**: música y recordatorios solo están disponibles con la Mac encendida (o con una Mac mini como servidor).
+
+### ADR-15 — Recordatorios en la app de Apple, por ahora
+
+- **Contexto**: desde iOS 13 los Recordatorios de iCloud ya no se exponen por CalDAV y no hay API pública en la nube;
+  solo se accede desde un dispositivo Apple (EventKit)
+  ([fuente](https://www.busymac.com/docs/faqs/112990-reminders-in-ios-13-and-macos-catalina-drops-support-for-caldav), consultado 2026-12-11).
+  Los timers de la app Reloj tampoco tienen API.
+- **Decisión**: los **recordatorios** se crean y leen en la app **Recordatorios de Apple** a través del servidor MCP de la Mac (ADR-14).
+  Los **timers** son siempre propios de Tessia y suenan en el dispositivo donde está el usuario.
+- **Alternativas**: recordatorios propios de Tessia (funcionan sin la Mac, pero no aparecen en la app y requieren construir
+  avisos push al iPhone); híbrido propios + copia en Apple (sincronización en dos sentidos, más compleja).
+- **Consecuencias**: los avisos llegan al iPhone de forma nativa vía iCloud, sin construir notificaciones. Mientras Tessia
+  dependa de la Mac (ADR-08) no hay desventaja; cuando exista el servidor 24/7 se evaluará migrar al esquema híbrido.
