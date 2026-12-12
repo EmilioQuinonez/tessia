@@ -24,6 +24,10 @@ STT_MODEL = "mlx-community/whisper-large-v3-turbo"
 TTS_MODEL_ELEVENLABS = "eleven_v4_turbo"
 KOKORO_VOICE = "ef_dora"
 
+# Wake word (fase 1: modelo preentrenado; el experimento 02 entrenará "Tessia")
+WAKE_WORD_MODELS_DIR = REPO_ROOT / "models" / "openwakeword"
+WAKE_WORD_MODEL = "hey_jarvis_v0.1"
+
 # Silencio mínimo del VAD antes de cerrar el turno (ADR-13)
 VAD_MIN_SILENCE_S = 0.55
 
