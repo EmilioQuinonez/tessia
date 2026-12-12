@@ -17,7 +17,6 @@ os.environ.setdefault("HF_HOME", str(REPO_ROOT / "models" / "huggingface"))
 import logging  # noqa: E402
 
 from livekit.agents import (  # noqa: E402
-    Agent,
     AgentServer,
     AgentSession,
     JobContext,
@@ -31,16 +30,12 @@ from livekit.plugins import silero  # noqa: E402
 from livekit.plugins.turn_detector.multilingual import MultilingualModel  # noqa: E402
 
 from tessia import providers  # noqa: E402
+from tessia.agent import Tessia  # noqa: E402
 from tessia.config import VAD_MIN_SILENCE_S, load_settings  # noqa: E402
 from tessia.metrics import DevLog, MetricsRecorder  # noqa: E402
-from tessia.prompts import INSTRUCTIONS  # noqa: E402
+from tessia.tools.clock import Clock  # noqa: E402
 
 logger = logging.getLogger("tessia")
-
-
-class Tessia(Agent):
-    def __init__(self) -> None:
-        super().__init__(instructions=INSTRUCTIONS)
 
 
 def prewarm(proc: JobProcess) -> None:
@@ -116,7 +111,7 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_on_shutdown)
 
-    await session.start(agent=Tessia(), room=ctx.room)
+    await session.start(agent=Tessia(clock=Clock(settings.timezone)), room=ctx.room)
     logger.info("Tessia lista (voz: %s)", settings.tts_provider)
 
 
