@@ -2,6 +2,13 @@
 
 Las herramientas regresan texto para el LLM; él decide cómo decírselo al usuario.
 Nombres de herramientas en inglés y descripciones en español (plan de calidad §3.1).
+
+Avisos de timers (RF-15):
+- Al terminar un timer suenan un sonido y "Se acabó el timer de…", cada 10 s hasta 1 min o hasta que lo paren.
+- Si el usuario habla mientras suena, Haiku recibe una nota de que hay un aviso sonando (para que entienda "páralo").
+  Si preguntó otra cosa, Tessia contesta y al terminar dice "Por cierto, se acabó el timer de…" (lo dice el código,
+  no el LLM, para que siempre pase). Las repeticiones siguen 10 s después.
+- `stop_alarm` y también `cancel_timer` paran el aviso: así no importa cuál herramienta elija Haiku.
 """
 
 from __future__ import annotations
@@ -10,18 +17,33 @@ import asyncio
 import contextlib
 import logging
 
-from livekit.agents import Agent, function_tool
+from livekit.agents import Agent, function_tool, llm
 from livekit.agents.voice import SpeechHandle
+from livekit.agents.voice.events import AgentStateChangedEvent
 
 from tessia.prompts import INSTRUCTIONS
 from tessia.sounds import TIMER_CHIME, play
 from tessia.tools.clock import Clock
-from tessia.tools.timers import AlarmManager, TimerError, TimerManager, describe_timers, format_duration
+from tessia.tools.timers import (
+    AlarmManager,
+    TimerError,
+    TimerManager,
+    describe_timers,
+    format_duration,
+)
 
 logger = logging.getLogger(__name__)
 
 # Cada cuánto se revisan los timers: el aviso suena ≤ 1 s después del vencimiento (RF-15)
 TIMER_CHECK_INTERVAL_S = 0.25
+
+# Nota para Haiku cuando el usuario habla mientras suena un aviso (solo para ese turno; no queda en el historial)
+ALARM_NOTE = (
+    "Nota interna: en este momento está sonando el aviso de que terminó {timers}. "
+    "Si el usuario quiere pararlo (por ejemplo «ya», «páralo», «detenlo», «apágalo», «cállate»), usa stop_alarm. "
+    "Si pregunta o pide otra cosa, respóndele normal y no menciones el aviso: "
+    "se lo recordarás automáticamente al terminar."
+)
 
 
 class Tessia(Agent):
@@ -33,24 +55,41 @@ class Tessia(Agent):
         self._watcher: asyncio.Task[None] | None = None
         # Voces de avisos encoladas en LiveKit que quizá no han sonado; se cancelan al parar el aviso
         self._alarm_speech: list[SpeechHandle] = []
+        # El usuario habló mientras sonaba un aviso: al terminar la respuesta toca el "por cierto"
+        self._reminder_pending = False
 
     # --- Ciclo de vida -----------------------------------------------------------
 
     async def on_enter(self) -> None:
+        self.session.on("agent_state_changed", self._on_agent_state)
         self._watcher = asyncio.create_task(self._watch_timers(), name="tessia-timers")
 
     async def on_exit(self) -> None:
+        self.session.off("agent_state_changed", self._on_agent_state)
         if self._watcher:
             self._watcher.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._watcher
+
+    async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
+        if self._alarms.ringing:
+            turn_ctx.add_message(role="system", content=ALARM_NOTE.format(timers=self._alarms.describe_ringing()))
+            self._reminder_pending = True
+
+    def _on_agent_state(self, ev: AgentStateChangedEvent) -> None:
+        # Tessia terminó de responder: si el usuario habló durante un aviso, toca el "por cierto"
+        if ev.old_state == "speaking" and ev.new_state == "listening" and self._reminder_pending:
+            self._remind()
+
+    # --- Avisos ----------------------------------------------------------------------
 
     async def _watch_timers(self) -> None:
         while True:
             await asyncio.sleep(TIMER_CHECK_INTERVAL_S)
             try:
                 self._alarms.start(self._timers.pop_expired())
-                if self._alarms.ringing and not self._busy():
+                # Mientras espera el "por cierto", las repeticiones normales no suenan
+                if self._alarms.ringing and not self._reminder_pending and not self._busy():
                     for alarm in self._alarms.due():
                         self._announce(alarm.message, first=alarm.times_announced == 1)
             except Exception:
@@ -60,8 +99,7 @@ class Tessia(Agent):
         """¿Hay que esperar para avisar? Así los avisos no se amontonan en la cola de LiveKit.
 
         Se espera si el aviso anterior no ha terminado de sonar, si el usuario está hablando
-        (quizá está diciendo "ya") o si Tessia está pensando una respuesta. El aviso no se pierde:
-        suena en cuanto se libera (RN-06).
+        o si Tessia está pensando una respuesta. El aviso no se pierde: suena en cuanto se libera (RN-06).
         """
         self._alarm_speech = [h for h in self._alarm_speech if not h.done()]
         if self._alarm_speech:
@@ -76,12 +114,42 @@ class Tessia(Agent):
         speech = self.session.say(message, add_to_chat_ctx=first)
         self._alarm_speech.extend([chime, speech])
 
-    def _cancel_alarm_speech(self) -> None:
-        """Cancela los avisos que ya estaban en la cola de LiveKit, hayan empezado a sonar o no."""
+    def _remind(self) -> None:
+        """ "Por cierto, se acabó el timer de…", sin sonido, justo después de la respuesta de Tessia."""
+        if self.session.user_state == "speaking":
+            return  # el usuario volvió a hablar; se recuerda al terminar la siguiente respuesta
+        self._reminder_pending = False
+        if not self._alarms.ringing:
+            return  # lo pararon en este turno
+        message = f"Por cierto, se acabó {self._alarms.describe_ringing()}."
+        logger.info("Recordatorio de aviso: %s", message)
+        self._alarm_speech.append(self.session.say(message, add_to_chat_ctx=False))
+        self._alarms.postpone()
+
+    def _stop_alarm(self) -> str | None:
+        """Para el aviso y cancela lo que ya estaba encolado. Regresa qué se paró, o None si no sonaba nada."""
+        ringing = self._alarms.describe_ringing()
+        self._alarms.stop()
+        self._reminder_pending = False
         for handle in self._alarm_speech:
             if not handle.done():
                 handle.interrupt(force=True)
         self._alarm_speech.clear()
+        return ringing or None
+
+    def _still_running(self) -> str:
+        timers = self._timers.active()
+        if not timers:
+            return ""
+        return " Siguen corriendo: " + ", ".join(t.label for t in timers) + "."
+
+    def _targets_alarm(self, name: str | None) -> bool:
+        """¿"Cancela/detén (nombre)" se refiere al aviso que suena y no a un timer que sigue corriendo?"""
+        if name is None:
+            return True
+        if any(t.matches(name) for t in self._alarms.ringing_timers()):
+            return True
+        return not self._timers.find(name)
 
     # --- Herramientas --------------------------------------------------------------
 
@@ -106,30 +174,41 @@ class Tessia(Agent):
 
     @function_tool
     async def get_timers(self) -> str:
-        """Dice cuánto le falta a cada timer activo. Úsala para "¿cuánto le falta?" o "¿qué timers hay?"."""
-        return describe_timers(self._timers)
+        """Dice cuánto le falta a cada timer activo y si está sonando el aviso de alguno que ya terminó.
+        Úsala para "¿cuánto le falta?" o "¿qué timers hay?"."""
+        status = describe_timers(self._timers)
+        if self._alarms.ringing:
+            return f"Está sonando el aviso de que terminó {self._alarms.describe_ringing()}. {status}"
+        return status
 
     @function_tool
     async def cancel_timer(self, name: str | None = None, cancel_all: bool = False) -> str:
-        """Cancela un timer por nombre, o todos. Si hay varios y no queda claro cuál, el resultado lo dice: pregunta.
+        """Cancela un timer por nombre, o todos. Si está sonando un aviso, también lo para.
+        Si hay varios timers y no queda claro cuál, el resultado lo dice: pregunta.
 
         Args:
             name: Nombre del timer a cancelar ("la pasta"). Omítelo si solo hay uno.
             cancel_all: True solo si el usuario pidió cancelar todos.
         """
+        if self._alarms.ringing and (cancel_all or self._targets_alarm(name)):
+            stopped = self._stop_alarm()
+            result = f"Aviso detenido: {stopped}."
+            if cancel_all and self._timers.active():
+                cancelled = self._timers.cancel(cancel_all=True)
+                return f"{result} También se cancelaron: {', '.join(t.label for t in cancelled)}."
+            return result + self._still_running()
+
         try:
             cancelled = self._timers.cancel(name, cancel_all=cancel_all)
         except TimerError as e:
             return f"No se canceló nada: {e}"
-        labels = ", ".join(t.label for t in cancelled)
-        return f"Cancelado: {labels}."
+        return f"Cancelado: {', '.join(t.label for t in cancelled)}."
 
     @function_tool
     async def stop_alarm(self) -> str:
-        """Para el aviso de un timer que ya terminó. Úsala cuando digan "ya", "Tessia, ya", "apágalo" o "gracias"
-        mientras suena un aviso."""
-        stopped = self._alarms.stop()
-        self._cancel_alarm_speech()
-        if not stopped:
+        """Para el aviso de un timer que ya terminó. Úsala cuando digan "ya", "páralo", "detenlo", "apágalo"
+        o "cállate" mientras suena un aviso."""
+        stopped = self._stop_alarm()
+        if stopped is None:
             return "No había ningún aviso sonando."
-        return "Aviso detenido."
+        return f"Aviso detenido: {stopped}." + self._still_running()

@@ -2,9 +2,11 @@
 
 import asyncio
 from datetime import datetime
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
+from livekit.agents import llm
 
 from tessia import agent as agent_module
 from tessia.agent import Tessia
@@ -80,7 +82,7 @@ async def test_stop_alarm(tessia: Tessia, mono: FakeClock):
     mono.t = 1
     tessia._alarms.start(tessia._timers.pop_expired())
 
-    assert await tessia.stop_alarm() == "Aviso detenido."
+    assert await tessia.stop_alarm() == "Aviso detenido: el timer del huevo."
 
 
 class FakeSpeech:
@@ -194,10 +196,139 @@ async def test_stop_alarm_cancels_queued_announcements(tessia: Tessia, mono: Fak
     await run_watcher(tessia)
     queued = list(session.speeches)
 
-    assert await tessia.stop_alarm() == "Aviso detenido."
+    assert await tessia.stop_alarm() == "Aviso detenido: el timer de la pasta."
     assert all(s.interrupted for s in queued)
 
     session.finish_all()
     mono.t = 30
     await run_watcher(tessia)
     assert session.messages == ["Se acabó el timer de la pasta."]  # no volvió a sonar
+
+
+# --- El usuario habla mientras suena un aviso ---------------------------------------------
+
+
+async def ring(tessia: Tessia, mono: FakeClock, session: FakeSession, *timers: tuple[int, str]) -> None:
+    """Crea timers, los deja vencer y deja que suene (y termine de sonar) el primer aviso."""
+    for seconds, name in timers:
+        await tessia.set_timer(seconds, name)
+    mono.t = max(seconds for seconds, _ in timers)
+    await run_watcher(tessia)
+    session.finish_all()
+
+
+async def user_turn(tessia: Tessia, text: str) -> llm.ChatContext:
+    ctx = llm.ChatContext.empty()
+    await tessia.on_user_turn_completed(ctx, llm.ChatMessage(role="user", content=[text]))
+    return ctx
+
+
+def reply_finished(tessia: Tessia) -> None:
+    tessia._on_agent_state(SimpleNamespace(old_state="speaking", new_state="listening"))
+
+
+def system_notes(ctx: llm.ChatContext) -> list[str]:
+    return [m.text_content for m in ctx.messages() if m.role == "system"]
+
+
+async def test_haiku_is_told_about_the_ringing_alarm(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await ring(tessia, mono, session, (5, "la pasta"))
+
+    [note] = system_notes(await user_turn(tessia, "¿Qué hora es?"))
+
+    assert "está sonando el aviso de que terminó el timer de la pasta" in note
+    assert "stop_alarm" in note
+
+
+async def test_no_note_without_alarm(tessia: Tessia, session: FakeSession):
+    assert system_notes(await user_turn(tessia, "¿Qué hora es?")) == []
+
+
+async def test_by_the_way_after_answering_something_else(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    """El caso que pidió Emilio: responde lo que le preguntaron y después "por cierto"."""
+    await ring(tessia, mono, session, (5, "la pasta"))
+    await user_turn(tessia, "¿Qué hora es?")
+
+    mono.t = 16  # ya tocaba repetir, pero mientras espera el "por cierto" no hay repeticiones
+    await run_watcher(tessia)
+    assert session.messages == ["Se acabó el timer de la pasta."]
+
+    reply_finished(tessia)
+    assert session.messages[-1] == "Por cierto, se acabó el timer de la pasta."
+    assert session.calls[-1]["has_audio"] is False  # sin sonido, pegado a la respuesta
+
+    session.finish_all()
+    mono.t = 20  # la repetición normal espera 10 s después del "por cierto"
+    await run_watcher(tessia)
+    assert session.messages[-1].startswith("Por cierto")
+    mono.t = 26
+    await run_watcher(tessia)
+    assert session.messages[-1] == "Se acabó el timer de la pasta."
+
+
+async def test_no_by_the_way_if_stopped_in_that_turn(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await ring(tessia, mono, session, (5, "la pasta"))
+    await user_turn(tessia, "Páralo")
+    await tessia.stop_alarm()
+
+    reply_finished(tessia)
+
+    assert not any(m.startswith("Por cierto") for m in session.messages)
+
+
+async def test_by_the_way_waits_if_user_speaks_again(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await ring(tessia, mono, session, (5, "la pasta"))
+    await user_turn(tessia, "¿Qué hora es?")
+
+    session.user_state = "speaking"
+    reply_finished(tessia)
+    assert not any(m.startswith("Por cierto") for m in session.messages)
+
+    session.user_state = "listening"
+    reply_finished(tessia)
+    assert session.messages[-1] == "Por cierto, se acabó el timer de la pasta."
+
+
+async def test_cancel_timer_stops_the_alarm(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    """Si Haiku elige cancel_timer para "páralo", también se para el aviso."""
+    await ring(tessia, mono, session, (5, "la pasta"))
+
+    assert await tessia.cancel_timer() == "Aviso detenido: el timer de la pasta."
+    assert not tessia._alarms.ringing
+
+
+async def test_stopping_alarm_keeps_other_timers(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await tessia.set_timer(600, "el arroz")
+    await ring(tessia, mono, session, (5, "la pasta"))
+
+    result = await tessia.cancel_timer("la pasta")
+
+    assert result == "Aviso detenido: el timer de la pasta. Siguen corriendo: el timer del arroz."
+    assert [t.name for t in tessia._timers.active()] == ["el arroz"]
+
+
+async def test_cancel_other_named_timer_keeps_alarm(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    """ "Cancela el del arroz" mientras suena la pasta cancela el arroz; el aviso sigue."""
+    await tessia.set_timer(600, "el arroz")
+    await ring(tessia, mono, session, (5, "la pasta"))
+
+    assert await tessia.cancel_timer("arroz") == "Cancelado: el timer del arroz."
+    assert tessia._alarms.ringing
+
+
+async def test_cancel_all_while_ringing(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await tessia.set_timer(600, "el arroz")
+    await ring(tessia, mono, session, (5, "la pasta"))
+
+    result = await tessia.cancel_timer(cancel_all=True)
+
+    assert result == "Aviso detenido: el timer de la pasta. También se cancelaron: el timer del arroz."
+    assert not tessia._alarms.ringing and tessia._timers.active() == []
+
+
+async def test_get_timers_mentions_ringing_alarm(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await ring(tessia, mono, session, (5, "la pasta"))
+
+    assert await tessia.get_timers() == (
+        "Está sonando el aviso de que terminó el timer de la pasta. No hay ningún timer activo."
+    )
