@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # no publica etiqueta corta (v10)
         with:
           enable-cache: true
           cache-dependency-glob: agent/uv.lock
