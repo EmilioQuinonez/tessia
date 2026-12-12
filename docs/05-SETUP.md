@@ -51,6 +51,7 @@ Un solo `.env` en la raíz ([convenciones §7](00-CONVENCIONES.md#7-variables-de
 | `TTS_PROVIDER` | No | `kokoro` | `kokoro` (local, $0) o `elevenlabs` (nube, con Kokoro de respaldo) |
 | `ELEVENLABS_API_KEY` | Solo con `elevenlabs` | — | Clave de ElevenLabs |
 | `ELEVENLABS_VOICE_ID` | No | `EXAVITQu4vr4xnSDxMaL` | Voz de ElevenLabs |
+| `TESSIA_TIMEZONE` | No | La del sistema | Zona horaria de la casa para la hora y la fecha (ej. `America/Mexico_City`) |
 | `TESSIA_DEV_LOG` | No | `0` | `1` guarda las transcripciones en `data/dev_logs/` por 7 días (RI-02) |
 | `TESSIA_DATA_DIR` | No | `data/` en la raíz | Dónde van las métricas y los logs |
 
@@ -67,6 +68,8 @@ uv run tessia console
 ```
 
 - Habla normalmente; Tessia responde cuando terminas la frase. Puedes interrumpirla hablando.
+- Qué puedes pedirle hoy: conversar, la hora y la fecha, y timers ("pon un timer de 10 minutos para la pasta",
+  "¿cuánto le falta a la pasta?", "cancela todos los timers"). Cuando suena un aviso, "ya" lo detiene.
 - **Todavía no hay wake word**: en este punto Tessia contesta todo lo que oye (llega en el tercer PR de la fase 1).
   Cierra la consola cuando no la estés usando.
 - `Ctrl+C` para salir.
@@ -100,3 +103,4 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | Fecha | Cambio |
 |---|---|
 | 2026-12-12 | Primera versión: agente en consola. |
+| 2026-12-12 | Hora y timers; variable `TESSIA_TIMEZONE`. |

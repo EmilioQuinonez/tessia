@@ -1,4 +1,5 @@
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -15,6 +16,7 @@ def test_defaults_to_kokoro_without_paid_tts():
     assert settings.elevenlabs_voice_id == DEFAULT_ELEVENLABS_VOICE_ID
     assert settings.llm_model == DEFAULT_LLM_MODEL
     assert settings.dev_log is False
+    assert settings.timezone is None  # la del sistema
 
 
 def test_missing_anthropic_key_fails_early():
@@ -50,3 +52,14 @@ def test_data_dirs_follow_data_dir(tmp_path: Path):
 
     assert settings.metrics_dir == tmp_path / "metrics"
     assert settings.dev_log_dir == tmp_path / "dev_logs"
+
+
+def test_timezone_from_env():
+    settings = load_settings({**BASE_ENV, "TESSIA_TIMEZONE": "America/Mexico_City"})
+
+    assert settings.timezone == ZoneInfo("America/Mexico_City")
+
+
+def test_invalid_timezone_fails_early():
+    with pytest.raises(ConfigError, match="TESSIA_TIMEZONE"):
+        load_settings({**BASE_ENV, "TESSIA_TIMEZONE": "Mexico/Ciudad_Inventada"})

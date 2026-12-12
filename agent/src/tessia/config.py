@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import tzinfo
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import dotenv_values
 
@@ -42,6 +44,7 @@ class Settings:
     llm_model: str
     dev_log: bool
     data_dir: Path
+    timezone: tzinfo | None  # None = la zona del sistema
 
     @property
     def metrics_dir(self) -> Path:
@@ -78,6 +81,12 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
     if tts_provider == "elevenlabs" and not elevenlabs_key:
         raise ConfigError("TTS_PROVIDER=elevenlabs necesita ELEVENLABS_API_KEY.")
 
+    tz_name = (env.get("TESSIA_TIMEZONE") or "").strip()
+    try:
+        timezone = ZoneInfo(tz_name) if tz_name else None
+    except (ZoneInfoNotFoundError, ValueError) as e:
+        raise ConfigError(f"TESSIA_TIMEZONE inválida: {tz_name!r}. Ejemplo: America/Mexico_City.") from e
+
     return Settings(
         anthropic_api_key=anthropic_key,
         tts_provider=tts_provider,  # type: ignore[arg-type]  # validado arriba
@@ -86,4 +95,5 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
         llm_model=(env.get("LLM_MODEL") or "").strip() or DEFAULT_LLM_MODEL,
         dev_log=_flag(env.get("TESSIA_DEV_LOG")),
         data_dir=Path(env.get("TESSIA_DATA_DIR") or REPO_ROOT / "data"),
+        timezone=timezone,
     )

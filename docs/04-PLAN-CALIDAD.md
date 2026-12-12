@@ -113,7 +113,7 @@ y habría que revisar esta decisión. Ningún test llama APIs de pago (§1).
 | Momento | Dónde | Qué corre | Si falla |
 |---|---|---|---|
 | `git commit` | Mac (hook de pre-commit) | `ruff check --fix` y `ruff format` sobre los archivos cambiados | No se hace el commit |
-| Abrir o actualizar un PR | GitHub Actions ([`ci.yml`](../.github/workflows/ci.yml)) | `uv sync --locked`, `ruff check`, `ruff format --check` y `uv run pytest` (sin la marca `llm`) | El PR muestra ❌; no se hace merge hasta corregir |
+| Abrir o actualizar un PR | GitHub Actions ([`ci.yml`](../.github/workflows/ci.yml)) | `uv sync --locked`, `ruff check`, `ruff format --check`, `uv run pytest` (sin la marca `llm`) y cobertura ≥ 80 % en `tessia/tools/` (RNF-10) | El PR muestra ❌; no se hace merge hasta corregir |
 
 Para correr los tests antes de abrir el PR: `uv run pytest` en `agent/` ([setup §5](05-SETUP.md#5-tests-y-lint)).
 
