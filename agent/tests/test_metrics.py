@@ -39,8 +39,8 @@ def llm(ttft: float, tokens_in: int, tokens_out: int):
     return SimpleNamespace(type="llm_metrics", ttft=ttft, prompt_tokens=tokens_in, completion_tokens=tokens_out)
 
 
-def tts(ttfb: float, chars: int):
-    return SimpleNamespace(type="tts_metrics", ttfb=ttfb, characters_count=chars)
+def tts(ttfb: float, chars: int, speech_id: str | None = None):
+    return SimpleNamespace(type="tts_metrics", ttfb=ttfb, characters_count=chars, speech_id=speech_id)
 
 
 def test_records_a_full_turn(tmp_path: Path):
@@ -145,3 +145,28 @@ def test_dev_log_writes_and_keeps_seven_days(tmp_path: Path):
     assert not (tmp_path / "2026-12-01.jsonl").exists()
     [line] = read_lines(tmp_path / "2026-12-12.jsonl")
     assert line == {"ts": "2026-12-12T10:30:00", "role": "user", "text": "¿Qué hora es?"}
+
+
+def test_alarm_speech_is_not_the_turn_reply(tmp_path: Path):
+    """Un aviso de timer que suena durante el turno no cuenta como la respuesta (ni su latencia)."""
+    clock = FakeClock()
+    rec = make_recorder(tmp_path, clock)
+
+    rec.user_stopped_speaking()
+    rec.speech_created("alarma", is_reply=False)
+    clock.t += 0.3
+    rec.agent_started_speaking("alarma")
+    rec.add(tts(0.1, 30, speech_id="alarma"))
+    rec.user_started_speaking()  # hablar sobre el aviso no es interrumpir la respuesta
+
+    rec.speech_created("respuesta", is_reply=True)
+    clock.t += 1.7
+    rec.agent_started_speaking("respuesta")
+    rec.add(tts(0.4, 20, speech_id="respuesta"))
+    rec.flush()
+
+    [line] = read_lines(tmp_path / "2026-12-12.jsonl")
+    assert line["total_ms"] == 2550  # 2.0 s hasta la respuesta + 0.55 s, no 0.3 s del aviso
+    assert line["tts_ttfb_ms"] == 400
+    assert line["tts_chars"] == 50  # los caracteres del aviso sí cuentan para el costo
+    assert line["interrupted"] is False

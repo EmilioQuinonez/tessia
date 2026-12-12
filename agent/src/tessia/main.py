@@ -82,10 +82,15 @@ async def entrypoint(ctx: JobContext) -> None:
         elif ev.old_state == "speaking" and ev.new_state == "listening":
             recorder.user_stopped_speaking()
 
+    @session.on("speech_created")
+    def _on_speech_created(ev) -> None:
+        recorder.speech_created(ev.speech_handle.id, is_reply=ev.source == "generate_reply")
+
     @session.on("agent_state_changed")
     def _on_agent_state(ev) -> None:
         if ev.new_state == "speaking":
-            recorder.agent_started_speaking()
+            speech = session.current_speech
+            recorder.agent_started_speaking(speech.id if speech else None)
         elif ev.old_state == "speaking":
             recorder.agent_stopped_speaking()
 

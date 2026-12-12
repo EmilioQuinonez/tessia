@@ -70,6 +70,9 @@ class MetricsRecorder:
     `total_ms` es lo que mide RNF-01: desde la última palabra del usuario hasta que Tessia empieza a hablar.
     LiveKit avisa cuando el VAD detecta el fin del habla, que ocurre `vad_silence_s` después de la última palabra,
     así que ese silencio se suma.
+
+    Lo que Tessia dice por su cuenta con `session.say` (avisos de timers) no es la respuesta al turno:
+    no cuenta para `total_ms` ni `tts_ttfb_ms`, ni marca interrupciones. Sus caracteres sí cuentan para el costo.
     """
 
     def __init__(
@@ -91,6 +94,7 @@ class MetricsRecorder:
         self._turn: TurnMetrics | None = None
         self._user_stopped_at: float | None = None
         self._agent_speaking = False
+        self._non_reply_speech: set[str] = set()
         prune_old_files(directory, METRICS_RETENTION_DAYS, today=now().date())
 
     @property
@@ -113,7 +117,17 @@ class MetricsRecorder:
         )
         self._user_stopped_at = self._perf()
 
-    def agent_started_speaking(self) -> None:
+    def speech_created(self, speech_id: str, *, is_reply: bool) -> None:
+        """Registra si una voz es respuesta del LLM o algo que Tessia dice por su cuenta (`say`)."""
+        if not is_reply:
+            self._non_reply_speech.add(speech_id)
+
+    def _is_reply(self, speech_id: str | None) -> bool:
+        return speech_id is None or speech_id not in self._non_reply_speech
+
+    def agent_started_speaking(self, speech_id: str | None = None) -> None:
+        if not self._is_reply(speech_id):
+            return  # un aviso, no la respuesta al turno
         self._agent_speaking = True
         if self._turn is None or self._user_stopped_at is None:
             return  # habla sin turno del usuario (p. ej. un aviso)
@@ -143,7 +157,9 @@ class MetricsRecorder:
             turn.llm_in_tokens += metric.prompt_tokens
             turn.llm_out_tokens += metric.completion_tokens
         elif kind == "tts_metrics":
-            if turn.tts_ttfb_ms is None:  # la TTS se llama por oración; cuenta la primera
+            if turn.tts_ttfb_ms is None and self._is_reply(
+                getattr(metric, "speech_id", None)
+            ):  # la TTS se llama por oración; cuenta la primera
                 turn.tts_ttfb_ms = round(metric.ttfb * 1000)
             turn.tts_chars += metric.characters_count
 
