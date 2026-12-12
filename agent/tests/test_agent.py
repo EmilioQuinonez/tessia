@@ -83,45 +83,121 @@ async def test_stop_alarm(tessia: Tessia, mono: FakeClock):
     assert await tessia.stop_alarm() == "Aviso detenido."
 
 
-async def test_watcher_announces_expired_timer_once_per_repeat(
-    tessia: Tessia, mono: FakeClock, monkeypatch: pytest.MonkeyPatch
-):
-    announced: list[tuple[str, bool]] = []
-    monkeypatch.setattr(tessia, "_announce", lambda message, first: announced.append((message, first)))
-    monkeypatch.setattr(agent_module, "TIMER_CHECK_INTERVAL_S", 0.001)
+class FakeSpeech:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.finished = False
+        self.interrupted = False
 
-    await tessia.set_timer(5, "la pasta")
-    task = asyncio.create_task(tessia._watch_timers())
-    await asyncio.sleep(0.02)
-    assert announced == []  # todavía no vence
+    def done(self) -> bool:
+        return self.finished or self.interrupted
 
-    mono.t = 5
-    await asyncio.sleep(0.02)
-    mono.t = 15  # siguiente repetición
-    await asyncio.sleep(0.02)
-    task.cancel()
-
-    assert announced == [("Se acabó el timer de la pasta.", True), ("Se acabó el timer de la pasta.", False)]
+    def interrupt(self, *, force: bool = False) -> "FakeSpeech":
+        self.interrupted = True
+        return self
 
 
 class FakeSession:
+    """Lo mínimo de AgentSession que usa Tessia: estados y una cola de voces."""
+
     def __init__(self) -> None:
         self.calls: list[dict] = []
+        self.speeches: list[FakeSpeech] = []
+        self.user_state = "listening"
+        self.agent_state = "listening"
 
     def say(self, text, *, audio=None, add_to_chat_ctx=True):
         self.calls.append({"text": text, "has_audio": audio is not None, "add_to_chat_ctx": add_to_chat_ctx})
+        speech = FakeSpeech(text)
+        self.speeches.append(speech)
+        return speech
+
+    def finish_all(self) -> None:
+        """Simula que LiveKit ya reprodujo todo lo encolado."""
+        for speech in self.speeches:
+            speech.finished = True
+
+    @property
+    def messages(self) -> list[str]:
+        return [c["text"] for c in self.calls if c["text"]]
 
 
-def test_announce_plays_chime_then_message(tessia: Tessia, monkeypatch: pytest.MonkeyPatch):
-    session = FakeSession()
-    monkeypatch.setattr(Tessia, "session", property(lambda self: session))
+@pytest.fixture
+def session(tessia: Tessia, monkeypatch: pytest.MonkeyPatch) -> FakeSession:
+    fake = FakeSession()
+    monkeypatch.setattr(Tessia, "session", property(lambda self: fake))
+    monkeypatch.setattr(agent_module, "TIMER_CHECK_INTERVAL_S", 0.001)
+    return fake
 
+
+async def run_watcher(tessia: Tessia, seconds: float = 0.02) -> None:
+    task = asyncio.create_task(tessia._watch_timers())
+    await asyncio.sleep(seconds)
+    task.cancel()
+
+
+async def test_watcher_announces_expired_timer_and_repeats(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await tessia.set_timer(5, "la pasta")
+    await run_watcher(tessia)
+    assert session.calls == []  # todavía no vence
+
+    mono.t = 5
+    await run_watcher(tessia)
+    session.finish_all()
+    mono.t = 15  # siguiente repetición
+    await run_watcher(tessia)
+
+    assert session.messages == ["Se acabó el timer de la pasta.", "Se acabó el timer de la pasta."]
+    assert [c["add_to_chat_ctx"] for c in session.calls if c["text"]] == [True, False]
+
+
+async def test_announce_plays_chime_then_message(tessia: Tessia, session: FakeSession):
     tessia._announce("Se acabó el timer de la pasta.", first=True)
-    tessia._announce("Se acabó el timer de la pasta.", first=False)
 
     assert session.calls == [
         {"text": "", "has_audio": True, "add_to_chat_ctx": False},
         {"text": "Se acabó el timer de la pasta.", "has_audio": False, "add_to_chat_ctx": True},
-        {"text": "", "has_audio": True, "add_to_chat_ctx": False},
-        {"text": "Se acabó el timer de la pasta.", "has_audio": False, "add_to_chat_ctx": False},
     ]
+
+
+async def test_repeats_do_not_pile_up_while_previous_is_queued(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    """Si el aviso anterior sigue en la cola, la repetición espera en lugar de encolarse detrás."""
+    await tessia.set_timer(5, "la pasta")
+    mono.t = 5
+    await run_watcher(tessia)
+    mono.t = 15  # ya toca repetir, pero el primer aviso no ha terminado de sonar
+    await run_watcher(tessia)
+
+    assert session.messages == ["Se acabó el timer de la pasta."]
+
+
+async def test_waits_while_user_speaks_or_tessia_thinks(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    await tessia.set_timer(5, "la pasta")
+    mono.t = 5
+
+    session.user_state = "speaking"
+    await run_watcher(tessia)
+    session.user_state = "listening"
+    session.agent_state = "thinking"
+    await run_watcher(tessia)
+    assert session.calls == []
+
+    session.agent_state = "listening"
+    await run_watcher(tessia)
+    assert session.messages == ["Se acabó el timer de la pasta."]  # no se perdió (RN-06)
+
+
+async def test_stop_alarm_cancels_queued_announcements(tessia: Tessia, mono: FakeClock, session: FakeSession):
+    """El bug de la prueba manual: al decir "páralo", un aviso ya encolado sonaba de todos modos."""
+    await tessia.set_timer(5, "la pasta")
+    mono.t = 5
+    await run_watcher(tessia)
+    queued = list(session.speeches)
+
+    assert await tessia.stop_alarm() == "Aviso detenido."
+    assert all(s.interrupted for s in queued)
+
+    session.finish_all()
+    mono.t = 30
+    await run_watcher(tessia)
+    assert session.messages == ["Se acabó el timer de la pasta."]  # no volvió a sonar

@@ -11,6 +11,7 @@ import contextlib
 import logging
 
 from livekit.agents import Agent, function_tool
+from livekit.agents.voice import SpeechHandle
 
 from tessia.prompts import INSTRUCTIONS
 from tessia.sounds import TIMER_CHIME, play
@@ -30,6 +31,8 @@ class Tessia(Agent):
         self._timers = timers or TimerManager()
         self._alarms = alarms or AlarmManager()
         self._watcher: asyncio.Task[None] | None = None
+        # Voces de avisos encoladas en LiveKit que quizá no han sonado; se cancelan al parar el aviso
+        self._alarm_speech: list[SpeechHandle] = []
 
     # --- Ciclo de vida -----------------------------------------------------------
 
@@ -47,17 +50,38 @@ class Tessia(Agent):
             await asyncio.sleep(TIMER_CHECK_INTERVAL_S)
             try:
                 self._alarms.start(self._timers.pop_expired())
-                for alarm in self._alarms.due():
-                    self._announce(alarm.message, first=alarm.times_announced == 1)
+                if self._alarms.ringing and not self._busy():
+                    for alarm in self._alarms.due():
+                        self._announce(alarm.message, first=alarm.times_announced == 1)
             except Exception:
                 logger.exception("Error al revisar los timers")
+
+    def _busy(self) -> bool:
+        """¿Hay que esperar para avisar? Así los avisos no se amontonan en la cola de LiveKit.
+
+        Se espera si el aviso anterior no ha terminado de sonar, si el usuario está hablando
+        (quizá está diciendo "ya") o si Tessia está pensando una respuesta. El aviso no se pierde:
+        suena en cuanto se libera (RN-06).
+        """
+        self._alarm_speech = [h for h in self._alarm_speech if not h.done()]
+        if self._alarm_speech:
+            return True
+        return self.session.user_state == "speaking" or self.session.agent_state == "thinking"
 
     def _announce(self, message: str, *, first: bool) -> None:
         """Sonido + mensaje. `say` se encola: si Tessia está hablando, avisa al terminar su frase (RN-06)."""
         logger.info("Aviso de timer: %s", message)
-        self.session.say("", audio=play(TIMER_CHIME), add_to_chat_ctx=False)
+        chime = self.session.say("", audio=play(TIMER_CHIME), add_to_chat_ctx=False)
         # Solo el primer aviso entra al historial, para que el LLM sepa que sonó sin llenarlo de repeticiones
-        self.session.say(message, add_to_chat_ctx=first)
+        speech = self.session.say(message, add_to_chat_ctx=first)
+        self._alarm_speech.extend([chime, speech])
+
+    def _cancel_alarm_speech(self) -> None:
+        """Cancela los avisos que ya estaban en la cola de LiveKit, hayan empezado a sonar o no."""
+        for handle in self._alarm_speech:
+            if not handle.done():
+                handle.interrupt(force=True)
+        self._alarm_speech.clear()
 
     # --- Herramientas --------------------------------------------------------------
 
@@ -104,6 +128,8 @@ class Tessia(Agent):
     async def stop_alarm(self) -> str:
         """Para el aviso de un timer que ya terminó. Úsala cuando digan "ya", "Tessia, ya", "apágalo" o "gracias"
         mientras suena un aviso."""
-        if not self._alarms.stop():
+        stopped = self._alarms.stop()
+        self._cancel_alarm_speech()
+        if not stopped:
             return "No había ningún aviso sonando."
         return "Aviso detenido."
