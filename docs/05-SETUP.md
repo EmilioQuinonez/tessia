@@ -35,12 +35,12 @@ cd agent
 uv sync                       # crea agent/.venv con Python 3.11 y todas las dependencias
 uv run pre-commit install     # hook: ruff en cada commit
 uv run tessia download-files  # una vez: modelos del detector de turnos
-uv run tessia-setup           # una vez: modelos del wake word y aviso sin internet (ver abajo)
+uv run tessia-setup           # una vez: wake word, aviso sin internet y despedidas (ver abajo)
 ```
 
-`tessia-setup` descarga el wake word a `models/openwakeword/` y genera el aviso sin internet con ElevenLabs
-en `data/sounds/` (~80 caracteres; muestra el costo y pide confirmación). Sin `ELEVENLABS_API_KEY`, Tessia usa la voz local
-para ese aviso. Ese audio no se sube al repo por la licencia del plan gratuito ([ADR-19](03-ARQUITECTURA.md#adr-19--audio-de-elevenlabs-generado-en-la-instalación-fuera-del-repo)).
+`tessia-setup` descarga el wake word a `models/openwakeword/` y genera con ElevenLabs el aviso sin internet
+y las despedidas en `data/sounds/` (~200 caracteres; muestra el costo y pide confirmación). Sin `ELEVENLABS_API_KEY`,
+Tessia dice esas frases con la voz local. Esos audios no se suben al repo por la licencia del plan gratuito ([ADR-19](03-ARQUITECTURA.md#adr-19--audio-de-elevenlabs-generado-en-la-instalación-fuera-del-repo)).
 
 La primera vez que arranca, el agente descarga también Whisper large-v3-turbo y Kokoro a `models/huggingface/`
 (ignorado en git). La descarga solo pasa una vez.
@@ -76,6 +76,8 @@ uv run tessia console
   el experimento 02 entrena "Tessia". Mientras duerme, nada de lo que se dice sale de la Mac.
 - Después de responder, Tessia sigue escuchando **6 s** por si preguntas algo más, sin repetir el wake word.
   Mientras suena el aviso de un timer también escucha: basta con "ya" o "páralo".
+- Para terminar antes, despídete ("gracias, eso es todo", "nos vemos"): Tessia contesta con una despedida corta
+  y se duerme de inmediato.
 - Habla normalmente; Tessia responde cuando terminas la frase. Puedes interrumpirla hablando.
 - Sonidos de estado:
 
@@ -122,3 +124,4 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | 2026-12-12 | Primera versión: agente en consola. |
 | 2026-12-12 | Hora y timers; variable `TESSIA_TIMEZONE`. |
 | 2026-12-12 | Wake word, ventana de seguimiento, sonidos de estado y `tessia-setup`. |
+| 2026-12-12 | Despedidas pregrabadas en `tessia-setup` (RF-40). |
