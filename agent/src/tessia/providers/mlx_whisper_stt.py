@@ -10,11 +10,13 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from math import gcd
 
+import mlx_whisper
 import numpy as np
 from livekit import rtc
 from livekit.agents import APIConnectOptions, stt
 from livekit.agents.types import NOT_GIVEN, NotGivenOr
 from livekit.agents.utils import AudioBuffer
+from scipy.signal import resample_poly
 
 from tessia.stt_filter import clean_transcript, is_too_quiet
 
@@ -29,8 +31,6 @@ def to_whisper_audio(frame: rtc.AudioFrame) -> np.ndarray:
     if frame.num_channels > 1:
         audio = audio.reshape(-1, frame.num_channels).mean(axis=1)
     if frame.sample_rate != WHISPER_SAMPLE_RATE:
-        from scipy.signal import resample_poly
-
         g = gcd(WHISPER_SAMPLE_RATE, frame.sample_rate)
         audio = resample_poly(audio, WHISPER_SAMPLE_RATE // g, frame.sample_rate // g).astype(np.float32)
     return audio
@@ -54,8 +54,6 @@ class MlxWhisperSTT(stt.STT):
         return "mlx-whisper"
 
     def _transcribe(self, audio: np.ndarray) -> str:
-        import mlx_whisper
-
         result = mlx_whisper.transcribe(
             audio, path_or_hf_repo=self._repo, language="es", initial_prompt=self._prompt or None, verbose=None
         )

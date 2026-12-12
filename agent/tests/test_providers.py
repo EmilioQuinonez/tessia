@@ -6,10 +6,10 @@ Si se importan dentro de una función, el agente truena al arrancar con
 
 from livekit.agents import Plugin
 
+import tessia.providers  # noqa: F401  (el import es lo que se prueba)
+
 
 def test_plugins_are_registered_when_importing_providers():
-    import tessia.providers  # noqa: F401
-
     registered = {type(p).__module__ for p in Plugin.registered_plugins}
 
     assert any("livekit.plugins.anthropic" in m for m in registered)

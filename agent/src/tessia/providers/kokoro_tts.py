@@ -11,6 +11,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+from kokoro import KPipeline
 from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions, tts
 
 KOKORO_SAMPLE_RATE = 24_000
@@ -34,9 +35,7 @@ class KokoroTTS(tts.TTS):
         self._pipeline = self._executor.submit(self._load, lang_code).result()
 
     @staticmethod
-    def _load(lang_code: str):
-        from kokoro import KPipeline
-
+    def _load(lang_code: str) -> KPipeline:
         return KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M")
 
     @property

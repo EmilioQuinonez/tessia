@@ -1,8 +1,8 @@
 """Creación de STT, LLM y TTS según la configuración (ADR-04, ADR-05, RNF-11).
 
-Los plugins de LiveKit (anthropic, elevenlabs) se importan aquí arriba a propósito: LiveKit exige registrarlos
+Los imports van al inicio del módulo (plan de calidad §3.1): LiveKit exige registrar sus plugins
 en el hilo principal, y las funciones `build_*` corren en el hilo del proceso del agente.
-Los modelos pesados (mlx, torch) sí se cargan hasta que se crean los adaptadores.
+Los modelos (Whisper, Kokoro) se cargan hasta que se crean los adaptadores.
 """
 
 from __future__ import annotations

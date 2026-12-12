@@ -43,7 +43,8 @@ target-version = "py311"
 
 [tool.ruff.lint]
 # E/F: errores · I: orden de imports · N: nombres PEP 8 · UP: sintaxis moderna · B: bugs comunes · SIM: simplificaciones
-select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+# PLC0415: imports siempre al inicio del módulo, nunca dentro de funciones (plan de calidad §3.1)
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "PLC0415"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
