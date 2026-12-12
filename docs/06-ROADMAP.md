@@ -61,7 +61,7 @@ gantt
 | Requisitos | RF-01–RF-15, RF-27 · RNF-05–RNF-07, RNF-10–RNF-12 |
 | Entregables | `agent/` con uv ([estructura propuesta](03-ARQUITECTURA.md#43-estructura-del-agente-propuesta)) · wake word preentrenado ("hey jarvis") · herramientas de hora y timers · filtro de transcripciones · aviso sin internet · registro de métricas por turno ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)) · tests y hooks de pre-commit · `05-SETUP.md` · `.env.example` en la raíz |
 | Terminado cuando | Todos los Must de la fase pasan su verificación ([plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito)) y el guion de voz está en el PR de cierre |
-| Antes de empezar | Instalar uv · copiar el `.env` del experimento 01 a la raíz · decidir el idioma del código |
+| Antes de empezar | Instalar uv · copiar el `.env` del experimento 01 a la raíz |
 
 ### Experimento 02 — Wake word "Tessia"
 

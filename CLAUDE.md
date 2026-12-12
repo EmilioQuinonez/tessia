@@ -108,11 +108,11 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 - **Plan de calidad** en `docs/04-PLAN-CALIDAD.md` y **roadmap** en `docs/06-ROADMAP.md` (borradores, 2026-12-12):
   **pruebas solo locales, sin CI** (decisión de Emilio); ruff en `git commit` y pytest en `git push` con pre-commit;
   ningún test automático gasta dinero (marca `llm` opcional); métricas por turno en `data/metrics/` (JSON Lines, sin texto).
+  **Pruebas de voz con Kokoro, no ElevenLabs** (solo la medición final de OBJ-03 usa ElevenLabs, con permiso previo).
 - **Siguientes pasos** (en orden):
   1. Agente en `agent/` según los RF de la fase 1 del SRS (modo consola, wake word preentrenado, hora, timers, tests),
      con `docs/05-SETUP.md` en el mismo PR. Antes: instalar uv y copiar el `.env` del experimento 01 a la raíz.
   2. Documento del experimento 02 (wake word "Tessia") cuando se vaya a hacer; puede ir en paralelo al agente.
-- **Decisión pendiente**: idioma del código. Recomendado: identificadores en inglés, comentarios y docstrings en español.
 - **Wake word desde la fase 1** (modo consola): primero un modelo preentrenado de openWakeWord;
   en paralelo, **experimento 02**: entrenar el wake word propio "Tessia".
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
@@ -144,6 +144,7 @@ tessia/
   ramas `main` ← `develop` ← `feature/…` / `fix/…` / `chore/…` (nombres en camelCase, ej. `feature/wakeWordTessia`).
 - **Integración siempre por Pull Request** (nunca merge directo), llenando `.github/pull_request_template.md`.
   Emilio hace el merge.
+- **Idioma del código** (decidido 2026-12-12): identificadores en inglés; comentarios, docstrings, logs y lo que dice Tessia en español.
 - **Python**: PEP 8 (`snake_case`), type hints, tests con pytest. Entornos con Python 3.11 de Homebrew.
 - **TypeScript**: `camelCase`; tablas y columnas de BD en `snake_case`.
 - **`.env`**: variables en `UPPER_SNAKE_CASE`, sin comillas; nunca subir `.env`, API keys, modelos ni grabaciones de audio.

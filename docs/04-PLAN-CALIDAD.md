@@ -25,7 +25,7 @@ cada prueba y cómo se reportan los resultados. Cada criterio de aceptación del
 | **Unitarias** | Timers, hora y fecha, filtro de transcripciones (RF-04), configuración, lista de herramientas permitidas (RNF-06) | pytest | En cada `git push` (§4) | $0 |
 | **Integración simulada** | Herramientas que llaman servicios externos (clima, búsqueda, calendario, servidores MCP) contra respuestas grabadas o servidores falsos | pytest + `respx` (HTTP simulado) | En cada `git push` | $0 |
 | **Comportamiento del LLM** *(propuesta)* | Que Haiku elija la herramienta correcta y responda corto, con texto (sin voz): "pon un timer" → pregunta la duración | pytest con la marca `llm` | A mano, al cambiar el prompt o las herramientas | Centavos por corrida; se mide al implementarla |
-| **Pruebas de voz** | Conversación, wake word, interrupciones, avisos de timers, tono | Guion manual (§5) | Al cerrar una fase o al cambiar el pipeline de voz | Plan gratuito de ElevenLabs |
+| **Pruebas de voz** | Conversación, wake word, interrupciones, avisos de timers, tono | Guion manual (§5) | Al cerrar una fase o al cambiar el pipeline de voz | $0 en voz: TTS local con Kokoro (§5.1) |
 | **Mediciones** | Latencia (RNF-01), WER (RNF-04), costo (RNF-13) | Registro automático por turno + script de reporte (§7) | Siempre que el agente corre | $0 extra |
 | **Experimentos** | Wake word propio (RNF-03) | Documento y código propios | Experimento 02 | Según su documento |
 
@@ -58,6 +58,26 @@ Marcas de pytest:
 | *(sin marca)* | Unitarias e integración simulada | Sí |
 | `llm` | Llama a la API real de Anthropic | **No**: `uv run pytest -m llm` |
 | `macos` | Necesita macOS (p. ej. mlx-whisper, osascript) | Solo en macOS; en Linux se salta sola |
+
+### 3.1 Idioma y estilo del código
+
+**Decisión (Emilio, 2026-12-12)**: el código en inglés y los comentarios en español.
+
+| Qué | Idioma | Ejemplo |
+|---|---|---|
+| Identificadores: módulos, clases, funciones, variables, nombres de tests | Inglés, PEP 8 (`snake_case`, `PascalCase` en clases) | `class TimerManager`, `def cancel_timer(name: str)`, `test_rejects_timer_over_24h` |
+| Comentarios y docstrings | Español | `"""Cancela el timer por nombre; si hay varios parecidos, pide aclarar."""` |
+| Lo que dice o lee Tessia: prompts, frases, mensajes al usuario | Español mexicano | `"Listo, 10 minutos para la pasta."` |
+| Mensajes de log y de error internos | Español | `logger.info("Timer vencido: %s", name)` |
+| Variables de entorno | Inglés, `UPPER_SNAKE_CASE` | `TTS_PROVIDER=kokoro` |
+
+- **Por qué**: las librerías (LiveKit, el SDK de Anthropic) están en inglés; mezclar idiomas en los identificadores
+  hace el código más difícil de leer. Las explicaciones en español siguen al resto del proyecto.
+- **Alternativas descartadas**: todo en español (choca con las librerías y con PEP 8 en la práctica) y todo en inglés
+  (rompe con la documentación del proyecto, que es en español).
+- ruff revisa el formato y la convención de nombres (reglas `N` de PEP 8), no el idioma: eso se revisa en el PR.
+- Las **descripciones de las herramientas** que recibe el LLM van en español, porque el LLM conversa en español;
+  el nombre de la herramienta va en inglés (`set_timer`).
 
 ## 4. Ejecución: solo local, sin CI
 
@@ -92,6 +112,23 @@ una tabla con cada caso, la frase exacta que se dice, el resultado esperado y el
 - **No se graba audio** de las pruebas (RI-01). Si se necesita un conjunto de audio (WER, wake word),
   vive en `recordings/` (ignorado en git) y se documenta en su experimento.
 - Las pruebas con la familia (OBJ-05, OBJ-07) se hacen con su consentimiento y sin guardar audio.
+
+### 5.1 La voz de las pruebas: Kokoro, no ElevenLabs
+
+**Decisión (Emilio, 2026-12-12)**: las pruebas de voz usan **Kokoro `ef_dora`** (TTS local, el respaldo de [ADR-05](03-ARQUITECTURA.md#adr-05--voz-en-la-nube-elevenlabs-v4-turbo-kokoro-de-respaldo))
+para no gastar los caracteres de ElevenLabs. Se elige en el `.env` (`TTS_PROVIDER=kokoro`), sin cambiar código (RNF-11).
+
+| Con Kokoro se verifica | Con Kokoro **no** se verifica |
+|---|---|
+| Wake word, conversación, interrupciones (RF-01–RF-09) | Qué tan natural suena la voz final |
+| Timers, hora y avisos (RF-10–RF-15) | La latencia real del MVP (RNF-01): Kokoro tarda distinto que ElevenLabs |
+| Tono y longitud de las respuestas (RF-02, RF-05): dependen del texto, no de la voz | |
+
+- **STT y LLM no cambian**: mlx-whisper es local ($0) y Haiku cuesta centavos por sesión de pruebas.
+- **Única excepción, con permiso previo**: la medición final de **OBJ-03** (latencia en 50 turnos) necesita ElevenLabs,
+  porque es la voz que se va a usar. Se estima en ~6,000 caracteres (50 turnos × ~120 caracteres por respuesta),
+  dentro del plan gratuito (20,000 caracteres al mes). Antes de hacerla se confirman los precios vigentes y se pide confirmación.
+- Las métricas guardan `tts_provider` (§7), así que las latencias medidas con Kokoro no se mezclan con las del MVP.
 
 ## 6. Verificación por requisito
 
@@ -163,6 +200,7 @@ El agente escribe **una línea JSON por turno** (formato JSON Lines) usando los 
 | `tools` | Nombres de las herramientas usadas (sin argumentos) |
 | `tts_chars`, `llm_in_tokens`, `llm_out_tokens`, `searches` | Para el costo (RNF-13) |
 | `interrupted` | Si el usuario interrumpió |
+| `stt_provider`, `tts_provider` | Proveedores usados, para no mezclar mediciones (p. ej. Kokoro en pruebas vs. ElevenLabs) |
 
 - **Sin texto de la conversación** en estas métricas (RI-07). Las transcripciones solo van al log de desarrollo (RI-02).
 - **Dónde**: `data/metrics/AAAA-MM-DD.jsonl` en la Mac (`/data/` ya está en `.gitignore`).
@@ -187,4 +225,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 
 | Fecha | Cambio |
 |---|---|
-| 2026-12-12 | Primera versión (borrador). Decisión: pruebas solo locales, sin CI. |
+| 2026-12-12 | Primera versión (borrador). Decisiones: pruebas solo locales, sin CI; código en inglés y comentarios en español (§3.1); pruebas de voz con Kokoro (§5.1). |
