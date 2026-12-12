@@ -9,6 +9,9 @@ Avisos de timers (RF-15):
   Si preguntó otra cosa, Tessia contesta y al terminar dice "Por cierto, se acabó el timer de…" (lo dice el código,
   no el LLM, para que siempre pase). Las repeticiones siguen 10 s después.
 - `stop_alarm` y también `cancel_timer` paran el aviso: así no importa cuál herramienta elija Haiku.
+
+Despedida (RF-40): `end_conversation` no regresa nada, así que Haiku no genera otra respuesta; la despedida grabada
+y el volver a dormir los hace quien pasa `on_goodbye` (el WakeController).
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable
 
 from livekit.agents import Agent, function_tool, llm
 from livekit.agents.voice import SpeechHandle
@@ -47,8 +51,15 @@ ALARM_NOTE = (
 
 
 class Tessia(Agent):
-    def __init__(self, clock: Clock, timers: TimerManager | None = None, alarms: AlarmManager | None = None) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        timers: TimerManager | None = None,
+        alarms: AlarmManager | None = None,
+        on_goodbye: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(instructions=INSTRUCTIONS)
+        self._on_goodbye = on_goodbye
         self._clock = clock
         self._timers = timers or TimerManager()
         self._alarms = alarms or AlarmManager()
@@ -218,3 +229,12 @@ class Tessia(Agent):
         if stopped is None:
             return "No había ningún aviso sonando."
         return f"Aviso detenido: {stopped}." + self._still_running()
+
+    @function_tool
+    async def end_conversation(self) -> None:
+        """El usuario se despide o dice que ya terminó: «gracias, eso es todo», «es todo», «nos vemos», «adiós»,
+        «bye». Llámala sin escribir nada antes ni después: Tessia se despide con una frase grabada y deja de escuchar.
+        No la uses si en la misma frase pide algo más; primero atiende lo que pidió."""
+        logger.info("El usuario se despidió")
+        if self._on_goodbye is not None:
+            self._on_goodbye()

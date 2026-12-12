@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from tessia import wake_controller as wc
+from tessia.farewell import FAREWELL_PHRASES, farewell_audio_path
 from tessia.offline import OFFLINE_TEXT, offline_audio_path, write_wav
 from tessia.sounds import SLEEP_SOUND, WAKE_SOUND
 from tessia.wake_controller import WakeController
@@ -147,4 +148,44 @@ async def test_speaking_state_counts_as_busy(tmp_path: Path, played_frames):
     controller.window._deadline = 0
 
     assert controller.window.tick() is False
+    await controller.aclose()
+
+
+async def test_goodbye_plays_recorded_farewell_and_sleeps_at_once(tmp_path: Path, played_frames):
+    """RF-40: despedida grabada + sonido de dormir, sin esperar la ventana de seguimiento."""
+    for i in range(len(FAREWELL_PHRASES)):
+        write_wav(farewell_audio_path(tmp_path, i), b"\x00\x00" * 2400, 24_000)
+    controller, session = make(tmp_path)
+    controller.window.wake()
+
+    controller.say_goodbye()
+
+    assert not controller.window.is_listening()
+    assert len(session.played) == 2 and session.played[1] == SLEEP_SOUND
+    assert session.said and session.said[0] in FAREWELL_PHRASES  # el texto queda en el historial
+    assert controller.window.tick() is False  # ya dormida: no suena otra vez el sonido de dormir
+
+
+async def test_goodbye_without_recordings_uses_configured_voice(tmp_path: Path, played_frames):
+    controller, session = make(tmp_path)
+    controller.window.wake()
+
+    controller.say_goodbye()
+
+    assert session.played == [SLEEP_SOUND]  # la frase la sintetiza la TTS
+    assert session.said[0] in FAREWELL_PHRASES
+    assert not controller.window.is_listening()
+
+
+async def test_goodbye_reply_does_not_reopen_the_window(tmp_path: Path, played_frames):
+    """Los eventos de Tessia diciendo la despedida no deben abrir la ventana de 6 s."""
+    controller, session = make(tmp_path)
+    controller.attach()
+    controller.window.wake()
+
+    controller.say_goodbye()
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="speaking", new_state="listening"))
+
+    assert not controller.window.is_listening()
     await controller.aclose()

@@ -5,6 +5,7 @@ Flujo (CU-01):
 2. Wake word → sonido de despertar (RF-07) y, en paralelo, se revisa si hay internet (RF-27).
 3. El usuario habla; al cerrarse su turno suena "frase enviada" (lo pone el agente) y Tessia responde.
 4. Ventana de seguimiento de 6 s (RF-08); si nadie habla, sonido de "deja de escuchar" y vuelve a dormir.
+5. Si el usuario se despide (RF-40), despedida grabada, sonido de "deja de escuchar" y a dormir sin esperar.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from livekit.agents import AgentSession
 
+from tessia.farewell import Farewells
 from tessia.listening import ListeningWindow
 from tessia.offline import OFFLINE_TEXT, has_internet, load_wav_frames, offline_audio_path
 from tessia.sounds import SLEEP_SOUND, WAKE_SOUND, play
@@ -44,6 +46,12 @@ class WakeController:
         self._offline_frames = load_wav_frames(offline_audio_path(data_dir))
         if self._offline_frames is None:
             logger.warning("No existe el aviso sin internet grabado; se usará la voz local (uv run tessia-setup)")
+        self._farewells = Farewells(data_dir)
+        if self._farewells.missing:
+            logger.warning(
+                "Faltan %d despedidas grabadas; esas se dirán con la voz configurada (uv run tessia-setup)",
+                self._farewells.missing,
+            )
         self._ticker: asyncio.Task[None] | None = None
 
     @property
@@ -90,6 +98,18 @@ class WakeController:
         self._window.wake()
         self._play(WAKE_SOUND)
         asyncio.get_running_loop().create_task(self._check_internet())
+
+    def say_goodbye(self) -> None:
+        """El usuario se despidió: a dormir ya (sin ventana de seguimiento), despedida y sonido de dormir.
+
+        Se duerme antes de hablar para que el micrófono no recoja la despedida ni lo que se diga después.
+        """
+        self._window.sleep()
+        self._detector.reset()
+        farewell = self._farewells.pick()
+        audio = play(farewell.frames) if farewell.frames is not None else None
+        self._session.say(farewell.text, audio=audio)
+        self._play(SLEEP_SOUND)
 
     def _on_user_state(self, ev) -> None:
         if ev.new_state == "speaking":

@@ -15,7 +15,7 @@ from tessia.tools.timers import AlarmManager, TimerManager
 
 # RNF-06 / RN-03: Tessia solo ejecuta herramientas de esta lista. Agregar una herramienta nueva
 # exige agregarla aquí a propósito; ninguna puede ejecutar comandos del sistema ni tocar archivos.
-ALLOWED_TOOLS = {"get_current_datetime", "set_timer", "get_timers", "cancel_timer", "stop_alarm"}
+ALLOWED_TOOLS = {"get_current_datetime", "set_timer", "get_timers", "cancel_timer", "stop_alarm", "end_conversation"}
 
 
 class FakeClock:
@@ -332,3 +332,12 @@ async def test_get_timers_mentions_ringing_alarm(tessia: Tessia, mono: FakeClock
     assert await tessia.get_timers() == (
         "Está sonando el aviso de que terminó el timer de la pasta. No hay ningún timer activo."
     )
+
+
+async def test_end_conversation_calls_goodbye_and_asks_no_reply(mono: FakeClock):
+    """RF-40: sin texto de regreso, LiveKit no le pide a Haiku otra respuesta; la despedida es grabada."""
+    goodbyes: list[bool] = []
+    tessia = Tessia(clock=Clock(ZoneInfo("America/Mexico_City")), on_goodbye=lambda: goodbyes.append(True))
+
+    assert await tessia.end_conversation() is None
+    assert goodbyes == [True]

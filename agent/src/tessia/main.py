@@ -114,7 +114,7 @@ async def entrypoint(ctx: JobContext) -> None:
         if dev_log is not None and role in ("user", "assistant") and text:
             dev_log.write(role, text)
 
-    tessia = Tessia(clock=Clock(settings.timezone))
+    tessia = Tessia(clock=Clock(settings.timezone), on_goodbye=lambda: wake.say_goodbye())
     wake = WakeController(
         session,
         ctx.proc.userdata["wake_detector"],
