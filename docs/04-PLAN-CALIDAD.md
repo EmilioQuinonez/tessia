@@ -22,8 +22,8 @@ cada prueba y cómo se reportan los resultados. Cada criterio de aceptación del
 
 | Nivel | Qué cubre | Herramienta | Cuándo corre | Costo |
 |---|---|---|---|---|
-| **Unitarias** | Timers, hora y fecha, filtro de transcripciones (RF-04), configuración, lista de herramientas permitidas (RNF-06) | pytest | En cada `git push` (§4) | $0 |
-| **Integración simulada** | Herramientas que llaman servicios externos (clima, búsqueda, calendario, servidores MCP) contra respuestas grabadas o servidores falsos | pytest + `respx` (HTTP simulado) | En cada `git push` | $0 |
+| **Unitarias** | Timers, hora y fecha, filtro de transcripciones (RF-04), configuración, lista de herramientas permitidas (RNF-06) | pytest | En cada PR (§4) | $0 |
+| **Integración simulada** | Herramientas que llaman servicios externos (clima, búsqueda, calendario, servidores MCP) contra respuestas grabadas o servidores falsos | pytest + `respx` (HTTP simulado) | En cada PR (§4) | $0 |
 | **Comportamiento del LLM** *(propuesta)* | Que Haiku elija la herramienta correcta y responda corto, con texto (sin voz): "pon un timer" → pregunta la duración | pytest con la marca `llm` | A mano, al cambiar el prompt o las herramientas | Centavos por corrida; se mide al implementarla |
 | **Pruebas de voz** | Conversación, wake word, interrupciones, avisos de timers, tono | Guion manual (§5) | Al cerrar una fase o al cambiar el pipeline de voz | $0 en voz: TTS local con Kokoro (§5.1) |
 | **Mediciones** | Latencia (RNF-01), WER (RNF-04), costo (RNF-13) | Registro automático por turno + script de reporte (§7) | Siempre que el agente corre | $0 extra |
@@ -49,7 +49,8 @@ Todas son dependencias de desarrollo de `agent/` (`uv add --dev`), así que qued
 | **pytest-cov** | Cobertura (RNF-10: ≥ 80 % en las herramientas internas) |
 | **respx** | Simular llamadas HTTP (Open-Meteo, Tavily) sin red |
 | **ruff** | Lint y formato (sustituye a flake8, isort y black) |
-| **pre-commit** | Correr ruff y pytest automáticamente antes de commit y push (§4) |
+| **pre-commit** | Correr ruff automáticamente antes de cada commit (§4) |
+| **GitHub Actions** | Correr ruff y pytest en cada PR (§4) |
 
 Marcas de pytest:
 
@@ -91,28 +92,30 @@ Marcas de pytest:
 - Las **descripciones de las herramientas** que recibe el LLM van en español, porque el LLM conversa en español;
   el nombre de la herramienta va en inglés (`set_timer`).
 
-## 4. Ejecución: solo local, sin CI
+## 4. Ejecución: GitHub Actions en cada PR
 
-**Decisión (Emilio, 2026-12-12)**: los tests y el lint corren **solo en la Mac**, sin GitHub Actions.
+**Decisión (Emilio, 2026-12-12)**: los tests y el lint corren en **GitHub Actions** en cada PR hacia `develop` o `main`,
+en un runner de **macOS** (Apple Silicon). En la Mac solo queda el hook de ruff al hacer commit.
+Reemplaza a la decisión anterior del mismo día ("solo local, con pytest en cada `git push`").
 
 | Opción | A favor | En contra |
 |---|---|---|
-| **Solo local** ✅ | Nada extra que mantener; sin problemas con mlx-whisper en Linux | Nada impide hacer merge de un PR con tests rotos; el portafolio no muestra CI |
-| GitHub Actions (ubuntu) + local | Protege `develop`; se ve en el portafolio; gratis en repos públicos | Hay que separar las dependencias que solo existen en macOS |
-| GitHub Actions (macOS) | Instala todo tal cual | Arranque más lento; más frágil ante cambios de la imagen del runner |
+| Solo local (pytest en cada `git push`) | Nada en la nube | Corre en cada push aunque no haya PR; se puede saltar con `--no-verify`; el portafolio no muestra CI |
+| GitHub Actions en Linux | Arranca más rápido | Hay que separar mlx-whisper, que solo existe en macOS |
+| **GitHub Actions en macOS** ✅ | Corre solo al abrir o actualizar un PR; instala todo tal cual (mlx-whisper incluido); ✅ visible en cada PR | Un poco más lento al arrancar; depende de la imagen del runner |
 
-**Cómo se compensa la falta de CI**: con *hooks* de git (scripts que git corre solo) instalados con pre-commit.
+**Costo: $0.** El runner estándar de GitHub, también el de macOS, es gratis e ilimitado en repos públicos
+([referencia de runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), consultado 2026-12-12).
+Los *larger runners* sí se cobran, aun en repos públicos, y no se usan. Si el repo se hiciera privado, cada minuto de macOS
+costaría $0.062 USD ([precios](https://docs.github.com/en/billing/reference/actions-runner-pricing), consultado 2026-12-12)
+y habría que revisar esta decisión. Ningún test llama APIs de pago (§1).
 
-| Momento | Qué corre | Si falla |
-|---|---|---|
-| `git commit` | `ruff check --fix` y `ruff format` sobre los archivos cambiados | No se hace el commit |
-| `git push` | `uv run pytest` (sin las marcas `llm`) con cobertura | No se hace el push |
+| Momento | Dónde | Qué corre | Si falla |
+|---|---|---|---|
+| `git commit` | Mac (hook de pre-commit) | `ruff check --fix` y `ruff format` sobre los archivos cambiados | No se hace el commit |
+| Abrir o actualizar un PR | GitHub Actions ([`ci.yml`](../.github/workflows/ci.yml)) | `uv sync --locked`, `ruff check`, `ruff format --check` y `uv run pytest` (sin la marca `llm`) | El PR muestra ❌; no se hace merge hasta corregir |
 
-Además, la casilla **"Todos los tests pasan localmente"** de la [plantilla de PR](../.github/pull_request_template.md)
-debe estar marcada antes de pedir el merge.
-
-**Cuándo revisar la decisión**: si entra otra persona al proyecto, o al preparar el repo para mostrarlo como portafolio.
-Agregar un workflow después es barato porque los mismos comandos (`ruff check`, `uv run pytest`) ya existen.
+Para correr los tests antes de abrir el PR: `uv run pytest` en `agent/` ([setup §5](05-SETUP.md#5-tests-y-lint)).
 
 ## 5. Pruebas de voz (manuales)
 
@@ -225,7 +228,7 @@ El agente escribe **una línea JSON por turno** (formato JSON Lines) usando los 
 
 Un PR está terminado cuando:
 
-1. Los hooks de pre-commit pasan (ruff y pytest).
+1. El hook de pre-commit (ruff) y el CI del PR (ruff y pytest) pasan.
 2. El código nuevo de `tessia/tools/` tiene tests y la cobertura sigue en ≥ 80 %.
 3. Los criterios de aceptación de los requisitos que toca se verificaron según la §6, y el PR dice cómo.
 4. Los documentos afectados están actualizados ([convenciones §5](00-CONVENCIONES.md#5-cuándo-se-actualiza-cada-cosa)).
@@ -239,3 +242,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 |---|---|
 | 2026-12-12 | Primera versión (borrador). Decisiones: pruebas solo locales, sin CI; código en inglés y comentarios en español (§3.1); pruebas de voz con Kokoro (§5.1). |
 | 2026-12-12 | Imports siempre al inicio del módulo, con la regla `PLC0415` de ruff (§3.1). |
+| 2026-12-12 | Los tests pasan de cada `git push` a GitHub Actions en cada PR, en macOS (§4). |

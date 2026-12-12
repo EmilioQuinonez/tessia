@@ -33,7 +33,7 @@ cp .env.example .env          # y llenar ANTHROPIC_API_KEY (ver §3)
 
 cd agent
 uv sync                       # crea agent/.venv con Python 3.11 y todas las dependencias
-uv run pre-commit install     # hooks: ruff en cada commit, pytest en cada push
+uv run pre-commit install     # hook: ruff en cada commit
 uv run tessia download-files  # una vez: modelos del detector de turnos
 ```
 
@@ -81,7 +81,8 @@ uv run ruff check .      # lint
 uv run ruff format .     # formato
 ```
 
-Los hooks de pre-commit corren lo mismo solos al hacer commit y push ([plan de calidad §4](04-PLAN-CALIDAD.md#4-ejecución-solo-local-sin-ci)).
+El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruff y los tests en cada PR
+([plan de calidad §4](04-PLAN-CALIDAD.md#4-ejecución-github-actions-en-cada-pr)).
 
 ## 6. Problemas comunes
 

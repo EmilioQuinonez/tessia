@@ -106,7 +106,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   - **uv** para gestionar Python en `agent/` (`pyproject.toml` + `uv.lock`); carpetas y módulos en inglés.
   - **Sin modo offline en el MVP**; después, modo degradado con Ollama (`qwen2.5:3b`) solo para comandos básicos.
 - **Plan de calidad** en `docs/04-PLAN-CALIDAD.md` y **roadmap** en `docs/06-ROADMAP.md` (borradores, 2026-12-12):
-  **pruebas solo locales, sin CI** (decisión de Emilio); ruff en `git commit` y pytest en `git push` con pre-commit;
+  **CI en GitHub Actions** (macOS, gratis en repo público) con ruff y pytest en cada PR; en la Mac solo ruff en `git commit`;
   ningún test automático gasta dinero (marca `llm` opcional); métricas por turno en `data/metrics/` (JSON Lines, sin texto).
   **Pruebas de voz con Kokoro, no ElevenLabs** (solo la medición final de OBJ-03 usa ElevenLabs, con permiso previo).
 - **Fase 1 en curso**, en 3 PR (2026-12-12): 1) base (uv, mlx-whisper, Haiku, Kokoro por defecto, métricas, pre-commit, `05-SETUP`);
