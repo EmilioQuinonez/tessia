@@ -76,6 +76,18 @@ Marcas de pytest:
 - **Alternativas descartadas**: todo en español (choca con las librerías y con PEP 8 en la práctica) y todo en inglés
   (rompe con la documentación del proyecto, que es en español).
 - ruff revisa el formato y la convención de nombres (reglas `N` de PEP 8), no el idioma: eso se revisa en el PR.
+
+**Imports siempre al inicio del módulo, nunca dentro de funciones** (decisión de Emilio, 2026-12-12).
+
+- **Por qué**: LiveKit exige registrar sus plugins (`livekit.plugins.anthropic`, `elevenlabs`) en el hilo principal.
+  En la primera prueba manual el agente tronó al arrancar porque esos imports estaban dentro de funciones que corren
+  en otro hilo ("Plugins must be registered on the main thread"). Además, con los imports arriba, un error de
+  dependencias aparece al arrancar y no a media conversación.
+- **Cómo se asegura**: ruff con la regla `PLC0415` (*import-outside-toplevel*); el hook de `git commit` lo bloquea.
+  Un test revisa que los plugins queden registrados al importar `tessia.providers`.
+- **Costo aceptado**: importar `tessia` carga PyTorch (lo usa Kokoro), así que los tests tardan unos segundos más.
+- **Excepciones**: solo con `# noqa: PLC0415` y un comentario que explique por qué. La primera previsible:
+  cuando el agente corra en Linux (RNF-11), mlx-whisper no existe ahí y tendrá que importarse según la plataforma.
 - Las **descripciones de las herramientas** que recibe el LLM van en español, porque el LLM conversa en español;
   el nombre de la herramienta va en inglés (`set_timer`).
 
@@ -226,3 +238,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | Fecha | Cambio |
 |---|---|
 | 2026-12-12 | Primera versión (borrador). Decisiones: pruebas solo locales, sin CI; código en inglés y comentarios en español (§3.1); pruebas de voz con Kokoro (§5.1). |
+| 2026-12-12 | Imports siempre al inicio del módulo, con la regla `PLC0415` de ruff (§3.1). |
