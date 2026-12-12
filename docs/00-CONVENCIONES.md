@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-11-26 |
+| Última actualización | 2026-12-11 |
 | Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [plantilla de experimento](experimentos/_plantilla.md) |
 
 Reglas para que todos los documentos de Tessia se vean y se lean igual. Son pocas a propósito:
@@ -28,7 +28,8 @@ Además: `CLAUDE.md` (raíz) es el **resumen vivo** del proyecto: visión, stack
 
 - **Documentos principales**: `NN-NOMBRE.md` en mayúsculas, con número de dos dígitos (`03-ARQUITECTURA.md`).
 - **Experimentos**: `docs/experimentos/NN-nombre-corto.md` en minúsculas y con guiones (`01-latencia-voz.md`).
-  El número es consecutivo y no se reutiliza, aunque un experimento se cancele.
+  El número se asigna **cuando el experimento empieza**, en el orden en que se hacen, y no se reutiliza aunque se cancele.
+  Un experimento solo planeado se menciona por su nombre como "experimento por definir", sin número.
 - Archivos auxiliares (plantillas) empiezan con `_` (`_plantilla.md`).
 
 ## 3. Encabezado de cada documento
