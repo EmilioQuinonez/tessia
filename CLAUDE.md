@@ -17,7 +17,7 @@ Ecosistema del usuario: **Apple/iCloud** principalmente (Google ocasional), **Ap
 
 La v1 (repo `orion`, archivado con tag `v1.0-mvp1`) funcionaba de punta a punta:
 cliente Python (WebRTC VAD → Vosk wake word → faster-whisper → ElevenLabs/Kokoro) +
-backend Express/TypeScript (Ollama qwen3.5:9b, 29 comandos macOS vía osascript, Prisma/Postgres, 72 tests).
+backend Express/TypeScript (Ollama qwen3.5:9b, luego qwen2.5:3b por ser más ligero, 29 comandos macOS vía osascript, Prisma/Postgres, 72 tests).
 
 Llegó a un tope de **arquitectura**, no de calidad de código:
 
@@ -40,10 +40,11 @@ Llegó a un tope de **arquitectura**, no de calidad de código:
 - **Todo en streaming de punta a punta**; respuestas habladas de 1–2 oraciones que empiezan con una frase corta.
 - **TypeScript** solo donde aporte: dashboard y, opcionalmente, servidores MCP.
 - **Proveedores intercambiables** detrás de interfaces (validado: adaptador propio de mlx-whisper como `stt.STT` de LiveKit).
-- **Herramientas vía MCP** (no un switch gigante).
+- **Herramientas**: internas y simples (timers, hora) como funciones nativas del agente; integraciones externas vía **MCP** (no un switch gigante).
 - **Cada dispositivo expone sus capacidades**: un **agente en la Mac** (cuando está prendida) ofrece Apple Music y Atajos.
-  Lo esencial no depende de la Mac: foco vía Home Assistant (Matter), calendario iCloud vía CalDAV, correo vía IMAP,
-  **recordatorios propios de Tessia** con avisos push al iPhone. El iPhone es cliente, no ejecutor (iOS no permite agentes en segundo plano).
+  Lo esencial no depende de la Mac: foco vía Home Assistant (Matter), calendario iCloud vía CalDAV, correo vía IMAP.
+  **Recordatorios en la app de Apple vía la Mac por ahora** (no hay CalDAV/API para Recordatorios desde iOS 13; ADR-15);
+  **timers propios de Tessia**. El iPhone es cliente, no ejecutor (iOS no permite agentes en segundo plano).
 - **Respuesta hablada corta + detalle en pantalla/teléfono** para respuestas largas (mejor UX y menor costo).
 - **Acciones sensibles** (correo, etc.) requieren confirmación y, a futuro, speaker ID.
 
@@ -92,11 +93,17 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 
 ## Estado actual (actualizar al cerrar cada tarea grande)
 
-- **Experimento 01 (voz) completado** en la rama `feature/spikeVoz` (pendiente PR a `develop`).
-  Código desechable en `experiments/voz/`; resultados y conclusiones en `docs/experimentos/01-latencia-voz.md`.
-- **Siguientes pasos**: experimento 02 (Scribe Realtime en español), experimento 03 (agente en Raspberry Pi),
-  y escribir `docs/03-ARQUITECTURA.md` de la v2 antes del código de `agent/`.
-- Aún no existen: `agent/`, `tools/`, `dashboard/`, `infra/`, ni los docs 01–06.
+- **Experimento 01 (voz) completado** e integrado a `develop` (PR #3). Resultados en `docs/experimentos/01-latencia-voz.md`.
+- **Convenciones de documentación** en `docs/00-CONVENCIONES.md` (PR #4).
+- **Arquitectura v2** en `docs/03-ARQUITECTURA.md` (borrador, 15 ADR). Decisiones clave del 2026-12-11:
+  - **Sin compra de hardware por ahora**: se desarrolla en la MacBook; el servidor 24/7 se pospone (AWS Free plan solo temporal).
+  - **Docker solo para infraestructura** (LiveKit server, Postgres) cuando haga falta; el agente corre nativo en la Mac.
+  - **Primer cliente: consola**; el cliente web después.
+  - **uv** para gestionar Python en `agent/` (`pyproject.toml` + `uv.lock`); carpetas y módulos en inglés.
+  - **Sin modo offline en el MVP**; después, modo degradado con Ollama (`qwen2.5:3b`) solo para comandos básicos.
+- **Siguiente paso**: construir el agente en `agent/` (modo consola, herramientas internas, tests). Instalar uv.
+- **En pausa**: experimento 02 (Scribe Realtime) y 03 (Raspberry Pi), hasta decidir el servidor.
+- Aún no existen: `agent/`, `tools/`, `dashboard/`, `infra/`, ni los docs 01, 02, 04, 05 y 06.
 
 ## Estructura del repo
 
