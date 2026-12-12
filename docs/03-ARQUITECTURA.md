@@ -214,12 +214,14 @@ agent/
 ├── uv.lock                 # versiones exactas
 ├── src/tessia/
 │   ├── main.py             # punto de entrada: crea la sesión de LiveKit
+│   ├── agent.py            # el agente Tessia: personalidad + herramientas + revisión de timers
 │   ├── config.py           # lee el .env de la raíz y elige proveedores
 │   ├── prompts.py          # personalidad e instrucciones de Tessia
 │   ├── stt_filter.py       # descarta transcripciones dudosas (RF-04)
 │   ├── metrics.py          # métricas por turno y log de desarrollo
+│   ├── sounds.py           # sonidos cortos generados con numpy (aviso de timer)
 │   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro
-│   └── tools/              # herramientas internas (timers, hora…); no confundir con tools/ de la raíz (MCP)
+│   └── tools/              # herramientas internas: clock.py (hora), timers.py; no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
 ```
 
