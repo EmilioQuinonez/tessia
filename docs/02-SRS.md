@@ -317,7 +317,7 @@ Actor: cualquier persona. "Apaga la luz del cuarto", "ponla más tenue", "apaga 
 
 ## 9. Matriz de trazabilidad
 
-Las pruebas se detallarán en `04-PLAN-CALIDAD.md`. **Auto** = test automatizado (pytest) · **Manual** = prueba manual con voz.
+Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-verificación-por-requisito). **Auto** = test automatizado (pytest) · **Manual** = prueba manual con voz.
 
 | Objetivo | Requisitos | Casos de uso | Prueba |
 |---|---|---|---|

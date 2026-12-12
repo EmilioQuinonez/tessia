@@ -1,0 +1,190 @@
+# 04 — Plan de calidad
+
+| Campo | Valor |
+|---|---|
+| Estado | 📝 Borrador |
+| Última actualización | 2026-12-12 |
+| Relacionados | [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Roadmap](06-ROADMAP.md) · [Convenciones](00-CONVENCIONES.md) · [Experimento 01](experimentos/01-latencia-voz.md) |
+
+Cómo se verifica que Tessia cumple el [SRS](02-SRS.md): qué se prueba, con qué herramientas, cuándo se corre
+cada prueba y cómo se reportan los resultados. Cada criterio de aceptación del SRS tiene aquí su forma de verificarse (§6).
+
+## 1. Principios
+
+1. **Lo que se puede automatizar, se automatiza**: herramientas internas, configuración, filtros y reglas de seguridad.
+2. **La voz se prueba con voz**: conversación, wake word, interrupciones y tono se prueban a mano, con un guion (§5).
+3. **Las métricas se registran solas**: latencia y costo se guardan en cada turno, sin pasos manuales (§7).
+4. **Ningún test automático gasta dinero**: los servicios de pago se simulan. Lo que use APIs reales es opcional,
+   muestra el costo estimado y pide confirmación ([convenciones §6](00-CONVENCIONES.md#6-experimentos)).
+5. **Ningún test usa datos personales**: ni grabaciones, ni el calendario real, ni la ubicación de la casa.
+
+## 2. Niveles de prueba
+
+| Nivel | Qué cubre | Herramienta | Cuándo corre | Costo |
+|---|---|---|---|---|
+| **Unitarias** | Timers, hora y fecha, filtro de transcripciones (RF-04), configuración, lista de herramientas permitidas (RNF-06) | pytest | En cada `git push` (§4) | $0 |
+| **Integración simulada** | Herramientas que llaman servicios externos (clima, búsqueda, calendario, servidores MCP) contra respuestas grabadas o servidores falsos | pytest + `respx` (HTTP simulado) | En cada `git push` | $0 |
+| **Comportamiento del LLM** *(propuesta)* | Que Haiku elija la herramienta correcta y responda corto, con texto (sin voz): "pon un timer" → pregunta la duración | pytest con la marca `llm` | A mano, al cambiar el prompt o las herramientas | Centavos por corrida; se mide al implementarla |
+| **Pruebas de voz** | Conversación, wake word, interrupciones, avisos de timers, tono | Guion manual (§5) | Al cerrar una fase o al cambiar el pipeline de voz | Plan gratuito de ElevenLabs |
+| **Mediciones** | Latencia (RNF-01), WER (RNF-04), costo (RNF-13) | Registro automático por turno + script de reporte (§7) | Siempre que el agente corre | $0 extra |
+| **Experimentos** | Wake word propio (RNF-03) | Documento y código propios | Experimento 02 | Según su documento |
+
+### Por qué estos niveles
+
+- **LiveKit Agents se trata como dependencia, no se prueba**: no se escriben tests del VAD, del detector de turnos ni del barge-in;
+  se verifican con las pruebas de voz. Los tests se concentran en el código propio (`agent/src/tessia/`).
+- **El reloj se inyecta**: los timers reciben el reloj como parámetro en lugar de llamar a `time.time()` directamente,
+  para probar vencimientos y tiempos restantes (RF-13, RF-15) sin esperar minutos reales.
+- **La marca `llm` es una propuesta**: da una red de seguridad barata para cambios al prompt, pero sus resultados varían
+  entre corridas. Se decide al implementarla si vale la pena; mientras, esos criterios se prueban a mano.
+
+## 3. Herramientas
+
+Todas son dependencias de desarrollo de `agent/` (`uv add --dev`), así que quedan fijadas en `uv.lock` (RNF-12).
+
+| Herramienta | Para qué |
+|---|---|
+| **pytest** | Correr los tests |
+| **pytest-asyncio** | Tests de código asíncrono (el agente y los timers son `async`) |
+| **pytest-cov** | Cobertura (RNF-10: ≥ 80 % en las herramientas internas) |
+| **respx** | Simular llamadas HTTP (Open-Meteo, Tavily) sin red |
+| **ruff** | Lint y formato (sustituye a flake8, isort y black) |
+| **pre-commit** | Correr ruff y pytest automáticamente antes de commit y push (§4) |
+
+Marcas de pytest:
+
+| Marca | Significado | ¿Corre por defecto? |
+|---|---|---|
+| *(sin marca)* | Unitarias e integración simulada | Sí |
+| `llm` | Llama a la API real de Anthropic | **No**: `uv run pytest -m llm` |
+| `macos` | Necesita macOS (p. ej. mlx-whisper, osascript) | Solo en macOS; en Linux se salta sola |
+
+## 4. Ejecución: solo local, sin CI
+
+**Decisión (Emilio, 2026-12-12)**: los tests y el lint corren **solo en la Mac**, sin GitHub Actions.
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Solo local** ✅ | Nada extra que mantener; sin problemas con mlx-whisper en Linux | Nada impide hacer merge de un PR con tests rotos; el portafolio no muestra CI |
+| GitHub Actions (ubuntu) + local | Protege `develop`; se ve en el portafolio; gratis en repos públicos | Hay que separar las dependencias que solo existen en macOS |
+| GitHub Actions (macOS) | Instala todo tal cual | Arranque más lento; más frágil ante cambios de la imagen del runner |
+
+**Cómo se compensa la falta de CI**: con *hooks* de git (scripts que git corre solo) instalados con pre-commit.
+
+| Momento | Qué corre | Si falla |
+|---|---|---|
+| `git commit` | `ruff check --fix` y `ruff format` sobre los archivos cambiados | No se hace el commit |
+| `git push` | `uv run pytest` (sin las marcas `llm`) con cobertura | No se hace el push |
+
+Además, la casilla **"Todos los tests pasan localmente"** de la [plantilla de PR](../.github/pull_request_template.md)
+debe estar marcada antes de pedir el merge.
+
+**Cuándo revisar la decisión**: si entra otra persona al proyecto, o al preparar el repo para mostrarlo como portafolio.
+Agregar un workflow después es barato porque los mismos comandos (`ruff check`, `uv run pytest`) ya existen.
+
+## 5. Pruebas de voz (manuales)
+
+Se hacen con el agente real, AirPods Pro y la Mac en el dock, con un **guion** por fase:
+una tabla con cada caso, la frase exacta que se dice, el resultado esperado y el obtenido.
+
+- El guion de cada fase se escribe **antes** de cerrarla, a partir de los criterios de aceptación (§6).
+- Los resultados se pegan en el PR que cierra la fase (sección "Cómo se ha probado") y el resumen va al [roadmap](06-ROADMAP.md).
+- **No se graba audio** de las pruebas (RI-01). Si se necesita un conjunto de audio (WER, wake word),
+  vive en `recordings/` (ignorado en git) y se documenta en su experimento.
+- Las pruebas con la familia (OBJ-05, OBJ-07) se hacen con su consentimiento y sin guardar audio.
+
+## 6. Verificación por requisito
+
+**Auto** = pytest · **LLM** = marca `llm` (propuesta; mientras, Manual) · **Manual** = guion de voz · **Medición** = §7 · **Revisión** = revisión de código o de red.
+
+### Fase 1 — Agente en consola ([OBJ-01](02-SRS.md#2-objetivos-smart))
+
+| Requisito | Cómo se verifica | Tipo |
+|---|---|---|
+| RF-01 | 20 preguntas generales con palabras propias; ≥ 18 con sentido | Manual |
+| RF-02 | Las mismas 20 respuestas: ≥ 18 con ≤ 2 oraciones, sin listas ni símbolos de formato | LLM / Manual |
+| RF-03 | Hablar durante 5 respuestas; Tessia se calla en ≤ 1 s | Manual |
+| RF-04 | Filtro: transcripciones vacías, de una sílaba o alucinaciones típicas de Whisper ("Gracias por ver el video") se descartan | Auto |
+|  | 10 frases dichas muy bajo: ninguna ejecuta una acción | Manual |
+| RF-05 | Emilio revisa el tono de 20 respuestas | Manual |
+| RF-06 | 10 min de conversación cerca del micrófono sin wake word: Tessia no responde | Manual |
+| RF-07 | El sonido de despertar suena en ≤ 300 ms (marca de tiempo en el registro) | Medición |
+| RF-08 | Seguimiento a los 4 s se atiende; a los 8 s, no | Manual |
+|  | La ventana de 6 s se abre y se cierra en el estado del agente | Auto |
+| RF-09 | Sin wake word no hay llamadas a STT en la nube, LLM ni TTS (registro de red durante 10 min) | Revisión |
+| RF-10 | Hora y fecha en la zona horaria configurada, con un reloj fijo | Auto |
+| RF-11 | Crear con y sin nombre; rechazar el 11.º y uno de más de 24 h | Auto |
+| RF-12 | "Pon un timer" → pregunta "¿De cuánto tiempo?" | LLM / Manual |
+| RF-13 | Tiempo restante con error ≤ 1 s, con reloj inyectado | Auto |
+| RF-14 | Cancelar por nombre, todos, y el caso ambiguo | Auto (lógica) + Manual (diálogo) |
+| RF-15 | Aviso en ≤ 1 s del vencimiento; se repite hasta 1 min; no interrumpe a media frase (RN-06) | Auto (vencimiento y repetición) + Manual |
+| RF-27 | Con el Wi-Fi apagado, tras el wake word se oye el aviso pregrabado | Manual |
+| RNF-05 | Revisión de que ningún módulo escribe audio a disco | Revisión |
+| RNF-06 | Test que compara las herramientas registradas contra la lista permitida; falla si aparece una nueva sin agregarla a propósito | Auto |
+| RNF-07 | `git grep` de patrones de API keys antes de cada PR; el `.env` está en `.gitignore` | Revisión |
+| RNF-10 | `pytest --cov` ≥ 80 % en `tessia/tools/`; `ruff check` sin errores | Auto |
+| RNF-11 | Cambiar STT/TTS en el `.env` y repetir 3 casos del guion | Manual |
+| RNF-12 | `uv sync` en un clon limpio instala y los tests pasan | Manual |
+
+### Fase 3 — Integraciones (OBJ-04, OBJ-06)
+
+Se detalla al empezar la fase. Línea base:
+
+| Requisitos | Cómo se verifica | Tipo |
+|---|---|---|
+| RF-16, RF-17 | Respuestas grabadas de Open-Meteo y Tavily (con datos inventados); errores y tiempos de espera del servicio | Auto |
+|  | Clima de la casa y 3 ciudades contra un servicio de referencia; 10 preguntas de la semana | Manual |
+| RF-18, RF-21, RF-22 | Servidor MCP de la Mac con osascript simulado; el caso "Mac apagada" | Auto + Manual |
+| RF-19, RF-20 | Servidor CalDAV falso; el evento solo se crea tras el "sí" (RN-01) | Auto + Manual (en un calendario de pruebas, no el real) |
+| RF-23 | Con el foco Matter, si se compra | Manual |
+| RF-39 | Pausar y reanudar con música sonando; "para la música" no reanuda | Manual |
+| RNF-02 | Latencia de la frase inicial con búsqueda | Medición |
+
+### Cierre del MVP (OBJ-03, OBJ-05)
+
+| Objetivo | Cómo se verifica |
+|---|---|
+| OBJ-03 / RNF-01 | Reporte de latencia de 50 turnos reales sin búsqueda: p50 ≤ 2.5 s, p90 ≤ 3.5 s |
+| OBJ-05 | Conjunto de 50 peticiones típicas, escrito antes de la prueba, dichas por ≥ 3 personas: ≥ 90 % al primer intento |
+| RNF-04 | WER sobre un conjunto de frases de la casa (experimento por definir, con grabaciones locales) |
+
+## 7. Métricas
+
+El agente escribe **una línea JSON por turno** (formato JSON Lines) usando los eventos de métricas de LiveKit Agents.
+
+| Campo | Qué es |
+|---|---|
+| `ts` | Fecha y hora del turno |
+| `eou_ms` | Fin de turno: última palabra → el agente decide que terminaste |
+| `stt_ms` | Duración de la transcripción |
+| `llm_ttft_ms` | LLM: hasta el primer token |
+| `tts_ttfb_ms` | TTS: hasta el primer audio |
+| `total_ms` | Última palabra → empieza a sonar Tessia (la métrica de RNF-01) |
+| `tools` | Nombres de las herramientas usadas (sin argumentos) |
+| `tts_chars`, `llm_in_tokens`, `llm_out_tokens`, `searches` | Para el costo (RNF-13) |
+| `interrupted` | Si el usuario interrumpió |
+
+- **Sin texto de la conversación** en estas métricas (RI-07). Las transcripciones solo van al log de desarrollo (RI-02).
+- **Dónde**: `data/metrics/AAAA-MM-DD.jsonl` en la Mac (`/data/` ya está en `.gitignore`).
+- **Retención propuesta**: métricas sin texto, **90 días** (alcanza para OBJ-07, que mide 4 semanas, y para comparar fases);
+  log de desarrollo con texto, 7 días (RI-02).
+- **Reporte**: un script en `agent/` calcula p50 y p90 por etapa y el costo estimado por día, con los precios escritos
+  en el propio script junto con la fecha en que se consultaron.
+
+## 8. Definición de terminado
+
+Un PR está terminado cuando:
+
+1. Los hooks de pre-commit pasan (ruff y pytest).
+2. El código nuevo de `tessia/tools/` tiene tests y la cobertura sigue en ≥ 80 %.
+3. Los criterios de aceptación de los requisitos que toca se verificaron según la §6, y el PR dice cómo.
+4. Los documentos afectados están actualizados ([convenciones §5](00-CONVENCIONES.md#5-cuándo-se-actualiza-cada-cosa)).
+5. No incluye secretos, `.env`, modelos ni audio.
+
+Una **fase** está terminada cuando todos sus requisitos Must pasan su verificación y el guion de voz está en el PR de cierre.
+
+## 9. Historial de cambios
+
+| Fecha | Cambio |
+|---|---|
+| 2026-12-12 | Primera versión (borrador). Decisión: pruebas solo locales, sin CI. |

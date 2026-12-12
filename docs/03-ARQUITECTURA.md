@@ -227,7 +227,7 @@ agent/
 |---|---|---|---|
 | Audio del micrófono | Solo en memoria mientras se procesa | **No se guarda** | Desde el inicio |
 | Transcripciones y respuestas | Historial en memoria de la sesión | Se pierde al cerrar la sesión | Desde el inicio |
-| Métricas de latencia | Logs locales | Por definir en el plan de calidad | Desde el inicio |
+| Métricas de latencia y costo | `data/metrics/` en la Mac, sin texto ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)) | 90 días (propuesta) | Desde el inicio |
 | Timers | Memoria del agente (se pierden si el agente se reinicia) | Hasta que suenan | Con las herramientas internas |
 | Recordatorios | Recordatorios de Apple (iCloud), vía la Mac | Los maneja el usuario en su app | Con el servidor MCP de la Mac ([ADR-15](#adr-15--recordatorios-en-la-app-de-apple-por-ahora)) |
 | Memoria por persona, resumen diario | Postgres + pgvector | Por definir en el SRS (`RI-xx`) | Fase 4 |

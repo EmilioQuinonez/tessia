@@ -105,16 +105,18 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   - **Primer cliente: consola**; el cliente web después.
   - **uv** para gestionar Python en `agent/` (`pyproject.toml` + `uv.lock`); carpetas y módulos en inglés.
   - **Sin modo offline en el MVP**; después, modo degradado con Ollama (`qwen2.5:3b`) solo para comandos básicos.
+- **Plan de calidad** en `docs/04-PLAN-CALIDAD.md` y **roadmap** en `docs/06-ROADMAP.md` (borradores, 2026-12-12):
+  **pruebas solo locales, sin CI** (decisión de Emilio); ruff en `git commit` y pytest en `git push` con pre-commit;
+  ningún test automático gasta dinero (marca `llm` opcional); métricas por turno en `data/metrics/` (JSON Lines, sin texto).
 - **Siguientes pasos** (en orden):
-  1. `docs/04-PLAN-CALIDAD.md` + `docs/06-ROADMAP.md` en un PR corto (preguntar a Emilio: ¿CI en GitHub Actions o solo local?).
-  2. Agente en `agent/` según los RF de la fase 1 del SRS (modo consola, wake word preentrenado, hora, timers, tests),
+  1. Agente en `agent/` según los RF de la fase 1 del SRS (modo consola, wake word preentrenado, hora, timers, tests),
      con `docs/05-SETUP.md` en el mismo PR. Antes: instalar uv y copiar el `.env` del experimento 01 a la raíz.
-  3. Documento del experimento 02 (wake word "Tessia") cuando se vaya a hacer; puede ir en paralelo al agente.
+  2. Documento del experimento 02 (wake word "Tessia") cuando se vaya a hacer; puede ir en paralelo al agente.
 - **Decisión pendiente**: idioma del código. Recomendado: identificadores en inglés, comentarios y docstrings en español.
 - **Wake word desde la fase 1** (modo consola): primero un modelo preentrenado de openWakeWord;
   en paralelo, **experimento 02**: entrenar el wake word propio "Tessia".
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
-- Aún no existen: `agent/`, `tools/`, `dashboard/`, `infra/`, ni los docs 01, 02, 04, 05 y 06.
+- Aún no existen: `agent/`, `tools/`, `dashboard/`, `infra/`, ni `docs/05-SETUP.md`.
 
 ## Estructura del repo
 
