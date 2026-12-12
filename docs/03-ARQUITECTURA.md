@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-11 |
+| Última actualización | 2026-12-12 |
 | Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [Experimento 01](experimentos/01-latencia-voz.md) · [Convenciones](00-CONVENCIONES.md) |
 
 Cómo está construida Tessia v2: sus piezas, cómo fluye una conversación, qué corre en cada dispositivo
@@ -47,6 +47,8 @@ flowchart LR
     subgraph Nube
         N1[Claude Haiku 5.5]
         N2[ElevenLabs v4 Turbo]
+        N3[Tavily<br/>búsqueda web]
+        N4[Open-Meteo<br/>clima]
     end
 
     subgraph Infra["Infraestructura (Docker, futuro)"]
@@ -60,6 +62,8 @@ flowchart LR
     L --> N1
     T --> N2
     L --> HI
+    HI --> N3
+    HI --> N4
     L --> Integraciones
     Agente -.-> I2
 ```
@@ -142,12 +146,38 @@ ver [ADR-08](#adr-08--el-agente-no-depende-de-un-hardware-específico)). El agen
 
 | Opción | STT | Ventajas | Desventajas |
 |---|---|---|---|
-| **Raspberry Pi 5 + SSD** (recomendada) | Nube (Scribe Realtime) | Barata, bajo consumo, 24/7 | La voz del usuario sale de casa; requiere validar (experimentos 02 y 03) |
+| **Raspberry Pi 5 + SSD** (recomendada) | Nube (Scribe Realtime) | Barata, bajo consumo, 24/7 | La voz del usuario sale de casa; requiere validar (experimentos por definir: Scribe Realtime y agente en la Pi) |
 | **Mac mini M6** | Local (mlx-whisper) | Todo local, acceso nativo a Apple | Desde $19,999 MXN ([fuente](https://www.apple.com/mx/shop/buy-mac/mac-mini), consultado 2026-11-25) |
 | **PC de escritorio** | Local (Whisper en GPU NVIDIA) | Ya existe | No puede estar prendida 24/7 |
 | **Nube (p. ej. AWS)** | Nube | Sin comprar hardware | Ver [ADR-08](#adr-08--el-agente-no-depende-de-un-hardware-específico) |
 
 En cualquier opción hace falta **algo dentro de la casa** para controlar dispositivos locales (Home Assistant, Matter).
+
+### Música y micrófono (nota para la fase 2)
+
+Para que el wake word y el STT no confundan la música con la voz del usuario se combinan tres mecanismos:
+
+| Mecanismo | Qué hace | Funciona si la música sale de… |
+|---|---|---|
+| **Pausar al despertar** (RF-39) | Tras el wake word, Tessia pausa la música y la reanuda al terminar | Cualquier dispositivo que Tessia controle (Mac, AirPlay) |
+| **Wake word robusto** | El modelo se entrena con música de fondo (experimento 02) | Cualquier dispositivo |
+| **Cancelación de eco (AEC)** | El dispositivo resta de su micrófono lo que él mismo reproduce | **Solo el mismo dispositivo que escucha** |
+
+Por eso, **lo ideal es que el satélite también sea la bocina de la música**. Si la música sale de otro aparato
+(por ejemplo, un HomePod por AirPlay, con ~2 s de retraso), no hay cancelación de eco: el wake word tiene que oír
+al usuario por encima de la música. Se mitiga con un micrófono de varios elementos y ubicando el satélite lejos de la bocina.
+
+### Satélite recomendado (opcional, pendiente de cotizar)
+
+Los satélites quedan **fuera del MVP** (2026-12-12). Si se compran:
+
+| Opción | Veredicto |
+|---|---|
+| **Raspberry Pi + micrófono USB con cancelación de eco + bocina conectada a él** | **Recomendada**: es otro cliente de LiveKit (mismo streaming e interrupción); la Pi puede ser receptor AirPlay para que la música salga del satélite y se cancele su eco. Una Pi 5 podría además ser el servidor 24/7. |
+| Home Assistant Voice Preview Edition | Buen hardware, pero usa la cadena de voz de Home Assistant (sin streaming) o requiere firmware propio |
+| ESP32-S3 | Más barata por cuarto; bocina pobre para música y firmware propio. Para escalar después |
+| Celular o tablet viejo con el cliente web | $0; útil para probar, no definitivo |
+| HomePod | **No puede ser satélite** (Apple no permite usar su micrófono). Sí como bocina por AirPlay (~2 s de retraso) y como controlador Matter/Thread |
 
 ## 4. Interfaces entre componentes
 
@@ -171,7 +201,7 @@ El LLM recibe la lista de herramientas disponibles y elige cuál usar **en la mi
 
 | Tipo | Ejemplos | Dónde vive | Cómo se conecta |
 |---|---|---|---|
-| **Interna** | Timers, hora y fecha | Dentro del agente (`agent/`) | Funciones de Python con `@function_tool` |
+| **Interna** | Timers, hora y fecha; clima y búsqueda web (consultas simples a una API) | Dentro del agente (`agent/`) | Funciones de Python con `@function_tool` |
 | **Integración (MCP)** | Foco (Home Assistant), calendario (CalDAV), Apple Music y Recordatorios (Mac) | Proceso aparte (`tools/` o de terceros) | Protocolo MCP; el agente descubre sus herramientas al conectarse |
 
 Para el LLM ambos tipos son iguales: herramientas con nombre, descripción y parámetros.
@@ -242,7 +272,7 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 
 - **Contexto**: el STT es la pieza más pesada que queda en local y la más sensible al hardware.
 - **Decisión**: **mlx-whisper large-v3-turbo + prompt de vocabulario** en Apple Silicon (4.9 % WER, ~716 ms);
-  **ElevenLabs Scribe Realtime** si el servidor no tiene potencia (Raspberry Pi), pendiente del experimento 02.
+  **ElevenLabs Scribe Realtime** si el servidor no tiene potencia (Raspberry Pi), pendiente de un experimento por definir (Scribe Realtime en español).
 - **Alternativas**: Whisper small (rápido, pero no entiende "Tessia"); Vosk (falsos positivos en la v1).
 - **Consecuencias**: hay que filtrar alucinaciones de Whisper con audio muy bajo (probabilidad de "no voz").
 
@@ -264,8 +294,9 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 
 - **Contexto**: en la v1 cada comando estaba repetido en el prompt, en una lista permitida y en un `switch`: no escalaba.
   MCP (Model Context Protocol) es un estándar para conectar herramientas a un LLM como procesos independientes.
-- **Decisión**: herramientas **propias y simples** (timers, hora) como **funciones nativas del agente**;
-  **integraciones externas** (Home Assistant, calendario, Apple Music) como **servidores MCP**.
+- **Decisión**: herramientas **propias y simples** (timers, hora) y **consultas simples a APIs web** (clima, búsqueda)
+  como **funciones nativas del agente**; integraciones que **controlan otros sistemas o viven en otra máquina**
+  (Home Assistant, calendario, Apple Music) como **servidores MCP**.
 - **Alternativas**: todo por MCP (un proceso y un salto extra incluso para "¿qué hora es?"); todo nativo
   (el agente se acopla a cada integración y no se aprovechan servidores MCP existentes).
 - **Consecuencias**: lo frecuente es rápido; agregar una integración no toca el agente; un servidor MCP puede correr
@@ -281,7 +312,7 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 - **Alternativas**: AWS como servidor definitivo (descartado: es temporal, la voz en tiempo real necesita una instancia
   siempre encendida que después se paga, y el control de la casa necesita algo dentro de la red local).
   AWS queda como opción para **pruebas temporales** o servicios auxiliares (avisos push, respaldos).
-- **Consecuencias**: mientras no haya servidor, Tessia solo funciona con la Mac encendida. Los experimentos 02 y 03 se retoman
+- **Consecuencias**: mientras no haya servidor, Tessia solo funciona con la Mac encendida. Los experimentos de Scribe Realtime y de la Raspberry Pi (aún sin número) se retoman
   cuando se vaya a decidir el servidor.
 
 ### ADR-09 — Docker solo para infraestructura
@@ -345,3 +376,24 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   avisos push al iPhone); híbrido propios + copia en Apple (sincronización en dos sentidos, más compleja).
 - **Consecuencias**: los avisos llegan al iPhone de forma nativa vía iCloud, sin construir notificaciones. Mientras Tessia
   dependa de la Mac (ADR-08) no hay desventaja; cuando exista el servidor 24/7 se evaluará migrar al esquema híbrido.
+
+### ADR-16 — Búsqueda web con Tavily
+
+- **Contexto**: Claude no conoce hechos posteriores a su entrenamiento (noticias, resultados). La búsqueda integrada de
+  Claude cuesta $10 USD por 1,000 búsquedas ([fuente](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool), consultado 2026-12-11).
+- **Decisión**: **Tavily** como herramienta interna de búsqueda: plan gratuito de 1,000 búsquedas al mes, sin tarjeta
+  ([fuente](https://exa.ai/blog/best-free-web-search-apis), consultado 2026-12-11; verificar en la página oficial al implementar).
+- **Alternativas**: búsqueda integrada de Claude (sin código, pero la más cara); Brave Search API (~$5 por 1,000, pide tarjeta);
+  SearXNG propio (gratis, pero frágil y otro servicio que mantener).
+- **Consecuencias**: ~$0 para el uso de la casa (~33 búsquedas al día). La herramienta queda detrás de una interfaz:
+  si se agota el plan, se cambia de proveedor sin tocar el agente. Requiere `TAVILY_API_KEY`.
+
+### ADR-17 — Clima con Open-Meteo
+
+- **Contexto**: RF-16 pide el clima de la casa y de cualquier ciudad.
+- **Decisión**: **Open-Meteo** (pronóstico y geocodificación de ciudades): gratuito para uso no comercial, sin clave,
+  hasta 10,000 llamadas al día; requiere atribución CC BY 4.0 ([fuente](https://open-meteo.com/en/terms), consultado 2026-12-11).
+- **Alternativas**: OpenWeatherMap y similares (piden clave y tienen límites más bajos en el plan gratuito); búsqueda web
+  (más lenta y con costo).
+- **Consecuencias**: sin costo ni registro. Si Tessia se usara de forma comercial habría que pasar a un plan de pago.
+  La ubicación de la casa va en el `.env` (RI-04); si falta, se deduce por IP.
