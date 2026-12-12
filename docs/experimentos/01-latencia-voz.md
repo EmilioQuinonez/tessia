@@ -443,8 +443,8 @@ Pendiente verificar en el panel de ElevenLabs los caracteres reales por plan (su
 
 ### 12.6 Pendientes y siguientes pasos
 
-- **Experimento 02 (corto)**: Scribe Realtime en español con las grabaciones de §11.4 (latencia, WER, nombre). Cabe en las horas gratuitas.
-- **Experimento 03**: el agente corriendo en una Raspberry Pi 5 (VAD, detector de turnos, LiveKit, consumo).
+- **Experimento por definir (corto)**: Scribe Realtime en español con las grabaciones de §11.4 (latencia, WER, nombre). Cabe en las horas gratuitas.
+- **Experimento por definir**: el agente corriendo en una Raspberry Pi 5 (VAD, detector de turnos, LiveKit, consumo).
 - **Filtrar alucinaciones de Whisper** con audio débil (probabilidad de "no voz"); en Scribe, revisar su equivalente.
 - **Etiquetas de emoción** de v4 Turbo: probar que el LLM marque la emoción por oración (`[alegre] …`) sin romper el streaming.
 - **Migrar lo obsoleto de LiveKit 1.9** en el agente real: modo `console` → `lk agent console`;
