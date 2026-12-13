@@ -172,7 +172,7 @@ para no gastar los caracteres de ElevenLabs. Se elige en el `.env` (`TTS_PROVIDE
 | RF-13 | Tiempo restante con error ≤ 1 s, con reloj inyectado | Auto |
 | RF-14 | Cancelar por nombre, todos, y el caso ambiguo | Auto (lógica) + Manual (diálogo) |
 | RF-15 | Aviso en ≤ 1 s del vencimiento; se repite hasta 1 min; no interrumpe a media frase (RN-06) | Auto (vencimiento y repetición) + Manual |
-| RF-40 | Despedida: se reproduce una frase grabada (o la voz local si falta), Tessia se duerme sin esperar la ventana y el LLM no agrega respuesta | Auto |
+| RF-40 | Despedida: se reproduce una frase grabada (o la voz local si falta), Tessia se duerme sin esperar la ventana y el LLM no agrega respuesta; «nada» y «ya nada» solos se detectan sin LLM, salvo con un aviso sonando | Auto |
 |  | 10 despedidas dichas con palabras propias: ≥ 9 terminan con la despedida grabada | Manual |
 | RF-41 | Silencio tras el wake word → bienvenida; no se encima si el usuario ya habla; «hola» solo corta el turno sin LLM y «hola, ¿qué hora es?» no | Auto |
 | RF-27 | Sin conexión: aviso grabado o, si falta, voz local; `tessia-setup` no gasta sin confirmación | Auto |

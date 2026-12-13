@@ -78,7 +78,7 @@ uv run tessia console
   Mientras suena el aviso de un timer también escucha: basta con "ya" o "páralo".
 - Si solo dices "hey jarvis" y esperas, o solo saludas ("hola"), Tessia contesta con una bienvenida corta
   y sigue escuchando.
-- Para terminar antes, despídete ("gracias, eso es todo", "nos vemos"): Tessia contesta con una despedida corta
+- Para terminar antes, despídete ("gracias, eso es todo", "nos vemos", "ya nada"): Tessia contesta con una despedida corta
   y se duerme de inmediato.
 - Habla normalmente; Tessia responde cuando terminas la frase. Puedes interrumpirla hablando.
 - Sonidos de estado:
