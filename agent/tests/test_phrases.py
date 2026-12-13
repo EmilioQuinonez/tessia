@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tessia.offline import write_wav
-from tessia.phrases import FAREWELLS, GREETINGS, RecordedPhrases, is_greeting
+from tessia.phrases import FAREWELLS, GREETINGS, RecordedPhrases, is_farewell, is_greeting
 
 
 @pytest.mark.parametrize("phrases", [FAREWELLS, GREETINGS])
@@ -52,3 +52,15 @@ def test_greetings_alone_are_detected(text):
 )
 def test_greetings_with_a_request_go_to_the_llm(text):
     assert not is_greeting(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["Nada.", "Ya, nada.", "No, nada.", "Nada más.", "Eso es todo.", "No, gracias.", "Nada, Tessia."]
+)
+def test_short_farewells_are_detected(text):
+    assert is_farewell(text)
+
+
+@pytest.mark.parametrize("text", ["Ya", "Nada de eso, pon un timer", "¿No hay nada nuevo?", "Hola", ""])
+def test_other_phrases_are_not_farewells(text):
+    assert not is_farewell(text)

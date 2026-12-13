@@ -3,7 +3,8 @@
 La voz sale de WAV generados una vez con ElevenLabs (`uv run tessia-setup`) y guardados en `data/sounds/`,
 fuera de git por la licencia (ADR-19). Si falta algún archivo, esa frase se dice con la TTS configurada.
 
-- Despedida: Haiku decide que el usuario se despidió y llama a `end_conversation`.
+- Despedida: si la frase completa solo cierra («nada», «ya nada», «eso es todo»), la detecta el código sin LLM;
+  si no, Haiku decide que el usuario se despidió y llama a `end_conversation`.
 - Bienvenida: la decide el código, sin LLM: cuando despiertan a Tessia y no dicen nada, o cuando la frase
   completa es solo un saludo («hola», «oye, Tessia»). Si el saludo trae algo más, responde Haiku normal.
 """
@@ -71,6 +72,23 @@ def is_greeting(text: str) -> bool:
             if words in (f"{greeting} {name}", f"{name} {greeting}"):
                 return True
     return False
+
+
+# Frases completas que solo cierran la conversación: se detectan sin LLM (RF-40).
+# «ya» solo no está: con un aviso sonando significa «páralo», y fuera de eso es ambiguo; lo decide Haiku.
+_FAREWELL_UTTERANCES = {
+    "nada", "ya nada", "no nada", "nada mas", "no nada mas", "ya nada mas", "nada gracias", "ya nada gracias",
+    "no gracias", "no ya nada", "es todo", "eso es todo", "ya es todo", "seria todo", "eso seria todo",
+    "eso es todo gracias", "es todo gracias", "ya no", "ninguna", "ninguna gracias",
+}  # fmt: skip
+
+
+def is_farewell(text: str) -> bool:
+    """¿La frase completa solo cierra la conversación («nada», «ya nada», «eso es todo»)?"""
+    words = normalize(text)
+    for name in _NAMES:
+        words = words.removesuffix(f" {name}")
+    return words in _FAREWELL_UTTERANCES
 
 
 @dataclass(frozen=True)
