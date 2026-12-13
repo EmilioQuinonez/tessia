@@ -17,7 +17,7 @@ Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([
 | Fase | Objetivo | Fecha | Estado |
 |---|---|---|---|
 | **0** | Bases: repo, experimento de voz y documentos | 2026-11-25 → 2026-12-12 | ✅ Completado |
-| **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-31 | 🔬 En curso |
+| **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-12 (meta: 2026-12-31) | ✅ Completado (mediciones formales pendientes) |
 | Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | 📝 Planeado |
 | **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
 | **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 📝 Planeado |
@@ -33,7 +33,7 @@ gantt
     axisFormat %d %b
     section Fases
     Fase 0 · Bases                  :done,    f0, 2026-11-25, 2026-12-12
-    Fase 1 · Agente en consola      :         f1, 2026-12-13, 2026-12-31
+    Fase 1 · Agente en consola      :done,    f1, 2026-12-12, 1d
     Experimento 02 · Wake word      :         e2, 2026-12-20, 2027-01-15
     Fase 3 · Integraciones          :         f3, 2027-01-01, 2027-01-31
     section Hitos
@@ -51,17 +51,19 @@ gantt
 | Objetivo | Validar el stack de voz y documentar qué se va a construir y por qué |
 | Entregables | Repo v2 con plantilla de PR · [experimento 01](experimentos/01-latencia-voz.md) · convenciones, visión, SRS, arquitectura, plan de calidad y este roadmap |
 | Terminado cuando | El stack está medido (~2.0–2.5 s de latencia) y los documentos 00–04 y 06 existen |
-| PR | #1, #2 (repo) · #3 (experimento 01) · #4 (convenciones) · #5 (arquitectura) · #6, #7 (visión y SRS) · este PR |
+| PR | #1, #2 (repo) · #3 (experimento 01) · #4 (convenciones) · #5 (arquitectura) · #6, #7 (visión y SRS) · #8 (plan de calidad y roadmap) |
 
-### Fase 1 — Agente en consola
+### Fase 1 — Agente en consola ✅
 
 | Campo | Contenido |
 |---|---|
 | Objetivo | [OBJ-01](02-SRS.md#2-objetivos-smart): Tessia funciona en la consola de la Mac con wake word preentrenado, conversación, hora y timers |
-| Requisitos | RF-01–RF-15, RF-27 · RNF-05–RNF-07, RNF-10–RNF-12 |
+| Requisitos | RF-01–RF-15, RF-27, RF-40, RF-41 · RNF-05–RNF-07, RNF-10–RNF-12 |
 | Entregables | `agent/` con uv ([estructura propuesta](03-ARQUITECTURA.md#43-estructura-del-agente-propuesta)) · wake word preentrenado ("hey jarvis") · herramientas de hora y timers · filtro de transcripciones · aviso sin internet · registro de métricas por turno ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)) · tests y hooks de pre-commit · `05-SETUP.md` · `.env.example` en la raíz |
 | Terminado cuando | Todos los Must de la fase pasan su verificación ([plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito)) y el guion de voz está en el PR de cierre |
-| Entrega | 3 PR: 1) base y conversación · 2) hora y timers · 3) wake word, ventana de seguimiento y aviso sin internet |
+| Entrega | 3 PR: #9 base y conversación · #10 hora y timers · #11 wake word, ventana de seguimiento, sonidos de estado, aviso sin internet y frases grabadas |
+| Resultado | Funciona de punta a punta en la consola; Emilio hizo la prueba manual del guion en cada PR. Se agregaron, a partir de esas pruebas, frases equivalentes y el "por cierto" de los avisos (RF-15), la despedida (RF-40) y la bienvenida (RF-41), todas grabadas. 187 tests; cobertura de `tessia/tools/` 98 % |
+| Pendiente | Mediciones formales del [plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito) que no se han hecho: RF-03 (interrupción ≤ 1 s), RF-04 (10 frases muy bajas), RF-06 (10 min sin wake word), RF-07 (sonido ≤ 300 ms). También revisar por qué el STT tarda ~1.25 s (0.7–0.85 s en el experimento 01) |
 
 ### Experimento 02 — Wake word "Tessia"
 
@@ -120,3 +122,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | Fecha | Cambio |
 |---|---|
 | 2026-12-12 | Primera versión (borrador). |
+| 2026-12-12 | Fase 1 completada (PR #9–#11), con mediciones formales pendientes; RF-40 y RF-41 agregados en las pruebas manuales. |

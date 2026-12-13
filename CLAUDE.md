@@ -86,7 +86,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 
 ## Roadmap v2
 
-1. **Agente básico** — ✅ validado con el experimento 01 (consola en la Mac). Falta: agente real en `agent/` y cliente web/navegador.
+1. **Agente básico** — ✅ agente en consola en `agent/` (fase 1). Falta: cliente web/navegador.
 2. *(Opcional, fuera del MVP)* Un satélite en un cuarto. El wake word pasó a la fase 1.
 3. Herramientas MCP: Home Assistant, timers, calendario.
 4. Memoria + speaker ID + perfiles de familia.
@@ -109,16 +109,18 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   **CI en GitHub Actions** (macOS, gratis en repo público) con ruff y pytest en cada PR; en la Mac solo ruff en `git commit`;
   ningún test automático gasta dinero (marca `llm` opcional); métricas por turno en `data/metrics/` (JSON Lines, sin texto).
   **Pruebas de voz con Kokoro, no ElevenLabs** (solo la medición final de OBJ-03 usa ElevenLabs, con permiso previo).
-- **Fase 1 en curso**, en 3 PR (2026-12-12): 1) base (uv, mlx-whisper, Haiku, Kokoro por defecto, métricas, pre-commit, `05-SETUP`);
-  2) hora y timers; 3) wake word envolviendo el `AudioInput` de LiveKit (ADR-18), ventana de 6 s, sonidos de estado
-  y aviso sin internet generado con ElevenLabs en `tessia-setup`, fuera de git por licencia (ADR-19).
+- **Fase 1 completada** (2026-12-12, PR #9–#11): agente en consola en `agent/` con uv, mlx-whisper, Haiku y Kokoro por defecto;
+  hora y timers (con "por cierto" si suena un aviso mientras se pide otra cosa); wake word envolviendo el `AudioInput`
+  de LiveKit (ADR-18) con ventana de 6 s que empieza al terminar Tessia de hablar; sonidos de estado tipo marimba
+  generados con numpy; frases grabadas con ElevenLabs en `tessia-setup` (aviso sin internet, despedidas RF-40 y
+  bienvenidas RF-41), fuera de git por licencia (ADR-19). Saludos solos y "nada"/"ya nada" se contestan sin LLM.
   Wake word temporal "hey jarvis": solo se activa pronunciado en inglés.
+  **Pendiente de la fase 1**: mediciones formales de RF-03, RF-04, RF-06 y RF-07 (ver roadmap).
 - **Siguientes pasos** (en orden):
-  1. Agente en `agent/` según los RF de la fase 1 del SRS (modo consola, wake word preentrenado, hora, timers, tests),
-     con `docs/05-SETUP.md` en el mismo PR. Antes: instalar uv y copiar el `.env` del experimento 01 a la raíz.
-  2. Documento del experimento 02 (wake word "Tessia") cuando se vaya a hacer; puede ir en paralelo al agente.
-- **Wake word desde la fase 1** (modo consola): primero un modelo preentrenado de openWakeWord;
-  en paralelo, **experimento 02**: entrenar el wake word propio "Tessia".
+  1. Revisar la latencia del STT (~1.25 s en el agente contra 0.7–0.85 s en el experimento 01; hipótesis: Kokoro compite
+     por la GPU, sin medir) y las mediciones formales pendientes de la fase 1.
+  2. Documento del experimento 02 (wake word "Tessia", primero el plan); puede ir en paralelo a la fase 3.
+  3. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.
 
@@ -126,7 +128,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 
 ```
 tessia/
-├── agent/        # Python: LiveKit Agents (voz + cerebro) — por crear
+├── agent/        # Python: LiveKit Agents (voz + cerebro)
 ├── tools/        # servidores MCP (Python o TS) — por crear
 ├── dashboard/    # TypeScript (después)
 ├── experiments/  # spikes desechables (código congelado al terminar; no se importa desde agent/)
