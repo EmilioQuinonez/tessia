@@ -224,8 +224,8 @@ agent/
 │   ├── wake_word.py        # detector de openWakeWord y filtro de la entrada de audio (ADR-18)
 │   ├── wake_controller.py  # conecta el wake word con la sesión: sonidos e internet
 │   ├── offline.py          # aviso sin internet (RF-27)
-│   ├── farewell.py         # despedidas pregrabadas (RF-40)
-│   ├── setup_assets.py     # `tessia-setup`: modelos del wake word, aviso sin internet y despedidas (ADR-19)
+│   ├── phrases.py          # frases pregrabadas: despedidas (RF-40) y bienvenidas (RF-41)
+│   ├── setup_assets.py     # `tessia-setup`: wake word, aviso sin internet, despedidas y bienvenidas (ADR-19)
 │   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro
 │   └── tools/              # herramientas internas: clock.py (hora), timers.py; no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
@@ -424,7 +424,7 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 
 ### ADR-19 — Audio de ElevenLabs generado en la instalación, fuera del repo
 
-- **Contexto**: el aviso sin internet (RF-27) no puede generarse en el momento, y las despedidas (RF-40) se repiten
+- **Contexto**: el aviso sin internet (RF-27) no puede generarse en el momento, y las despedidas y bienvenidas (RF-40, RF-41) se repiten
   tanto que no vale la pena sintetizarlas cada vez. El plan gratuito de ElevenLabs no permite
   uso comercial y exige atribución al publicar ([fuente](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform),
   consultado 2026-12-12); el repo es público con Apache 2.0, que sí permite uso comercial.
@@ -433,5 +433,5 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   Los sonidos de estado (despertar, frase enviada, dejar de escuchar, aviso de timer) se generan con numpy en el código.
 - **Alternativas**: subirlo con atribución y una excepción de licencia (mezcla licencias en el repo); grabarlo con Kokoro
   (suena distinto a la voz final).
-- **Consecuencias**: cada instalación hace 7 llamadas a ElevenLabs (~200 caracteres, menos de un centavo de dólar). Con un plan de pago (licencia comercial)
+- **Consecuencias**: cada instalación hace 13 llamadas a ElevenLabs (~320 caracteres, ≈ 1.3 centavos de dólar). Con un plan de pago (licencia comercial)
   se podría regenerar y subir.

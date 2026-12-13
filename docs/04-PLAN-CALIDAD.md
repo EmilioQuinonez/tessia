@@ -174,6 +174,7 @@ para no gastar los caracteres de ElevenLabs. Se elige en el `.env` (`TTS_PROVIDE
 | RF-15 | Aviso en ≤ 1 s del vencimiento; se repite hasta 1 min; no interrumpe a media frase (RN-06) | Auto (vencimiento y repetición) + Manual |
 | RF-40 | Despedida: se reproduce una frase grabada (o la voz local si falta), Tessia se duerme sin esperar la ventana y el LLM no agrega respuesta | Auto |
 |  | 10 despedidas dichas con palabras propias: ≥ 9 terminan con la despedida grabada | Manual |
+| RF-41 | Silencio tras el wake word → bienvenida; no se encima si el usuario ya habla; «hola» solo corta el turno sin LLM y «hola, ¿qué hora es?» no | Auto |
 | RF-27 | Sin conexión: aviso grabado o, si falta, voz local; `tessia-setup` no gasta sin confirmación | Auto |
 |  | Con el Wi-Fi apagado, tras el wake word se oye el aviso pregrabado | Manual |
 | RNF-05 | Revisión de que ningún módulo escribe audio a disco | Revisión |
@@ -249,3 +250,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-12 | Imports siempre al inicio del módulo, con la regla `PLC0415` de ruff (§3.1). |
 | 2026-12-12 | Los tests pasan de cada `git push` a GitHub Actions en cada PR, en macOS (§4). |
 | 2026-12-12 | Verificación de RF-40 (despedida) en §6. |
+| 2026-12-12 | Verificación de RF-41 (bienvenida) en §6. |

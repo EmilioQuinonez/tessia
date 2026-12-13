@@ -157,6 +157,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 | **RF-08** | Después de responder, Tessia sigue escuchando **6 s** sin necesitar el wake word (ventana de seguimiento). Si nadie habla, vuelve a dormir. | Should | 1 | Una pregunta de seguimiento dentro de los 6 s se atiende; pasados los 6 s, no. | Visión §8 |
 | **RF-09** | El audio que se oye sin el wake word se descarta en el dispositivo: no se transcribe, no se guarda y no se envía. | Must | 1 | Revisión de código y de tráfico de red: sin wake word no hay llamadas a STT en la nube, LLM ni TTS. | RN-04 |
 | **RF-40** | Si el usuario se despide o dice que es todo («gracias, eso es todo», «nos vemos»), Tessia contesta con una despedida corta y vuelve a dormir sin esperar la ventana de seguimiento. Las despedidas son frases variadas pregrabadas: no gastan voz en la nube. | Should | 1 | En 10 despedidas dichas con palabras propias, ≥ 9 terminan con una despedida grabada y el sonido de dormir, sin respuesta extra del LLM. | Pedido de Emilio (prueba manual) |
+| **RF-41** | Si despiertan a Tessia y nadie habla en 1.5 s, o si la frase completa es solo un saludo («hola», «oye, Tessia»), Tessia contesta con una bienvenida pregrabada, sin LLM, y sigue escuchando. Si el saludo trae una petición, responde normal. | Should | 1 | «Hey jarvis» solo → bienvenida; «hola» → bienvenida sin llamada al LLM; «hola, ¿qué hora es?» → responde la hora; «hey jarvis, ¿qué hora es?» de corrido no se encima con la bienvenida. | Pedido de Emilio (prueba manual) |
 
 ### 4.3 Hora y timers
 
@@ -270,9 +271,9 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 | Actor | Cualquier persona en casa |
 | Precondiciones | Tessia encendida, con internet |
 | Flujo principal | 1. El usuario dice el wake word. 2. Tessia emite el sonido de despertar. 3. El usuario pregunta. 4. Tessia responde en 1–2 oraciones. 5. Tessia escucha 6 s por si hay seguimiento y vuelve a dormir. |
-| Flujos alternos | **4a.** Requiere información actual → dice "Déjame ver…", busca y responde (CU-04). **4b.** No entendió → pide repetir. **4c.** El usuario la interrumpe → se calla y atiende lo nuevo. **4d.** Sin internet → aviso pregrabado. **5a.** El usuario se despide → despedida grabada y vuelve a dormir (RF-40). |
+| Flujos alternos | **4a.** Requiere información actual → dice "Déjame ver…", busca y responde (CU-04). **4b.** No entendió → pide repetir. **4c.** El usuario la interrumpe → se calla y atiende lo nuevo. **4d.** Sin internet → aviso pregrabado. **3a.** El usuario no dice nada o solo saluda → bienvenida grabada y sigue escuchando (RF-41). **5a.** El usuario se despide → despedida grabada y vuelve a dormir (RF-40). |
 | Postcondiciones | Nada queda guardado fuera de la sesión (RI-02). |
-| Requisitos | RF-01–RF-09, RF-27, RF-40 |
+| Requisitos | RF-01–RF-09, RF-27, RF-40, RF-41 |
 
 ### CU-02 — Poner un timer
 
@@ -322,7 +323,7 @@ Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-ve
 
 | Objetivo | Requisitos | Casos de uso | Prueba |
 |---|---|---|---|
-| OBJ-01 | RF-01–RF-15, RF-27, RF-40 | CU-01, CU-02, CU-03 | Auto (timers, hora, filtro de STT) + Manual (conversación, wake word) |
+| OBJ-01 | RF-01–RF-15, RF-27, RF-40, RF-41 | CU-01, CU-02, CU-03 | Auto (timers, hora, filtro de STT) + Manual (conversación, wake word) |
 | OBJ-02 | RF-06, RNF-03 | CU-01 | Experimento 02 |
 | OBJ-03 | RF-02, RNF-01 | CU-01 | Registro de latencia por turno |
 | OBJ-04 | RF-16–RF-22, RF-39 | CU-04, CU-05, CU-06 | Auto (herramientas con servicios simulados) + Manual |
@@ -340,3 +341,4 @@ Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-ve
 | 2026-12-12 | Satélites opcionales (fuera del MVP): RF-24–RF-26 pasan a Could; nuevo OBJ-09; OBJ-06 solo el foco. RF-39: pausar la música al despertar y reanudarla al terminar. Tavily (ADR-16) y Open-Meteo (ADR-17) como proveedores; la música suena en la Mac. |
 | 2026-12-12 | RF-15: frases equivalentes a "ya" y el recordatorio "por cierto" cuando el usuario pide otra cosa mientras suena un aviso (pedido de Emilio en la prueba manual). |
 | 2026-12-12 | RF-40: despedida grabada y volver a dormir al despedirse (pedido de Emilio en la prueba manual). |
+| 2026-12-12 | RF-41: bienvenida grabada cuando solo dicen el wake word o solo saludan (pedido de Emilio). |
