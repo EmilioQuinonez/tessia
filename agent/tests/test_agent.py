@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
-from livekit.agents import llm
+from livekit.agents import StopResponse, llm
 
 from tessia import agent as agent_module
 from tessia.agent import Tessia
@@ -15,7 +15,7 @@ from tessia.tools.timers import AlarmManager, TimerManager
 
 # RNF-06 / RN-03: Tessia solo ejecuta herramientas de esta lista. Agregar una herramienta nueva
 # exige agregarla aquí a propósito; ninguna puede ejecutar comandos del sistema ni tocar archivos.
-ALLOWED_TOOLS = {"get_current_datetime", "set_timer", "get_timers", "cancel_timer", "stop_alarm"}
+ALLOWED_TOOLS = {"get_current_datetime", "set_timer", "get_timers", "cancel_timer", "stop_alarm", "end_conversation"}
 
 
 class FakeClock:
@@ -332,3 +332,86 @@ async def test_get_timers_mentions_ringing_alarm(tessia: Tessia, mono: FakeClock
     assert await tessia.get_timers() == (
         "Está sonando el aviso de que terminó el timer de la pasta. No hay ningún timer activo."
     )
+
+
+async def test_end_conversation_calls_goodbye_and_asks_no_reply(mono: FakeClock):
+    """RF-40: sin texto de regreso, LiveKit no le pide a Haiku otra respuesta; la despedida es grabada."""
+    goodbyes: list[bool] = []
+    tessia = Tessia(clock=Clock(ZoneInfo("America/Mexico_City")), on_goodbye=lambda: goodbyes.append(True))
+
+    assert await tessia.end_conversation() is None
+    assert goodbyes == [True]
+
+
+class GreetingSession:
+    def __init__(self) -> None:
+        self.said: list = []
+
+    def say(self, text, *, audio=None, add_to_chat_ctx=True):
+        self.said.append(text)
+
+
+def make_greeting_tessia(mono: FakeClock, monkeypatch: pytest.MonkeyPatch) -> tuple[Tessia, list[bool]]:
+    greetings: list[bool] = []
+    tessia = Tessia(
+        clock=Clock(ZoneInfo("America/Mexico_City")),
+        alarms=AlarmManager(clock=mono),
+        on_greeting=lambda: greetings.append(True),
+    )
+    fake = GreetingSession()
+    monkeypatch.setattr(Tessia, "session", property(lambda self: fake))
+    return tessia, greetings
+
+
+async def test_greeting_alone_is_answered_without_llm(mono: FakeClock, monkeypatch: pytest.MonkeyPatch):
+    """RF-41: «hola» → bienvenida grabada; StopResponse corta el turno y Haiku no responde."""
+    tessia, greetings = make_greeting_tessia(mono, monkeypatch)
+    message = llm.ChatMessage(role="user", content=["Hola, Tessia."])
+
+    with pytest.raises(StopResponse):
+        await tessia.on_user_turn_completed(llm.ChatContext(), message)
+
+    assert greetings == [True]
+
+
+async def test_greeting_with_a_question_goes_to_the_llm(mono: FakeClock, monkeypatch: pytest.MonkeyPatch):
+    tessia, greetings = make_greeting_tessia(mono, monkeypatch)
+    message = llm.ChatMessage(role="user", content=["Hola, ¿qué hora es?"])
+
+    await tessia.on_user_turn_completed(llm.ChatContext(), message)
+
+    assert greetings == []
+
+
+async def test_short_farewell_says_goodbye_without_llm(mono: FakeClock, monkeypatch: pytest.MonkeyPatch):
+    """RF-40: «ya nada» → despedida grabada; StopResponse corta el turno y Haiku no responde."""
+    goodbyes: list[bool] = []
+    tessia = Tessia(
+        clock=Clock(ZoneInfo("America/Mexico_City")),
+        alarms=AlarmManager(clock=mono),
+        on_goodbye=lambda: goodbyes.append(True),
+    )
+    fake = GreetingSession()
+    monkeypatch.setattr(Tessia, "session", property(lambda self: fake))
+
+    with pytest.raises(StopResponse):
+        await tessia.on_user_turn_completed(llm.ChatContext(), llm.ChatMessage(role="user", content=["Ya, nada."]))
+
+    assert goodbyes == [True]
+
+
+async def test_short_farewell_while_alarm_rings_goes_to_the_llm(mono: FakeClock, monkeypatch: pytest.MonkeyPatch):
+    """Con un aviso sonando, «ya nada» puede ser «páralo»: decide Haiku."""
+    goodbyes: list[bool] = []
+    alarms = AlarmManager(clock=mono)
+    tessia = Tessia(
+        clock=Clock(ZoneInfo("America/Mexico_City")), alarms=alarms, on_goodbye=lambda: goodbyes.append(True)
+    )
+    fake = GreetingSession()
+    monkeypatch.setattr(Tessia, "session", property(lambda self: fake))
+    monkeypatch.setattr(AlarmManager, "ringing", property(lambda self: True))
+    monkeypatch.setattr(AlarmManager, "describe_ringing", lambda self: "el timer")
+
+    await tessia.on_user_turn_completed(llm.ChatContext(), llm.ChatMessage(role="user", content=["Ya, nada."]))
+
+    assert goodbyes == []

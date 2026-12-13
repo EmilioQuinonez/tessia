@@ -31,9 +31,11 @@ from livekit.plugins.turn_detector.multilingual import MultilingualModel  # noqa
 
 from tessia import providers  # noqa: E402
 from tessia.agent import Tessia  # noqa: E402
-from tessia.config import VAD_MIN_SILENCE_S, load_settings  # noqa: E402
+from tessia.config import VAD_MIN_SILENCE_S, WAKE_WORD_MODEL, WAKE_WORD_MODELS_DIR, load_settings  # noqa: E402
 from tessia.metrics import DevLog, MetricsRecorder  # noqa: E402
 from tessia.tools.clock import Clock  # noqa: E402
+from tessia.wake_controller import WakeController  # noqa: E402
+from tessia.wake_word import WakeWordDetector, load_model  # noqa: E402
 
 logger = logging.getLogger("tessia")
 
@@ -45,6 +47,7 @@ def prewarm(proc: JobProcess) -> None:
     proc.userdata["vad"] = silero.VAD.load(min_silence_duration=VAD_MIN_SILENCE_S)
     proc.userdata["stt"] = providers.build_stt()
     proc.userdata["tts"] = providers.build_tts(settings)
+    proc.userdata["wake_detector"] = WakeWordDetector(load_model(WAKE_WORD_MODELS_DIR, WAKE_WORD_MODEL))
 
 
 server = AgentServer(setup_fnc=prewarm)
@@ -111,12 +114,26 @@ async def entrypoint(ctx: JobContext) -> None:
         if dev_log is not None and role in ("user", "assistant") and text:
             dev_log.write(role, text)
 
+    tessia = Tessia(
+        clock=Clock(settings.timezone),
+        on_goodbye=lambda: wake.say_goodbye(),
+        on_greeting=lambda: wake.greet(),
+    )
+    wake = WakeController(
+        session,
+        ctx.proc.userdata["wake_detector"],
+        data_dir=settings.data_dir,
+        alarm_ringing=lambda: tessia.alarm_ringing,
+    )
+
     async def _on_shutdown() -> None:
         recorder.flush()
+        await wake.aclose()
 
     ctx.add_shutdown_callback(_on_shutdown)
 
-    await session.start(agent=Tessia(clock=Clock(settings.timezone)), room=ctx.room)
+    await session.start(agent=tessia, room=ctx.room)
+    wake.attach()
     logger.info("Tessia lista (voz: %s)", settings.tts_provider)
 
 

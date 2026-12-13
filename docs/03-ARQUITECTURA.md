@@ -219,7 +219,13 @@ agent/
 │   ├── prompts.py          # personalidad e instrucciones de Tessia
 │   ├── stt_filter.py       # descarta transcripciones dudosas (RF-04)
 │   ├── metrics.py          # métricas por turno y log de desarrollo
-│   ├── sounds.py           # sonidos cortos generados con numpy (aviso de timer)
+│   ├── sounds.py           # sonidos tipo marimba generados con numpy (aviso de timer, despertar, frase enviada, dormir)
+│   ├── listening.py        # cuándo escucha Tessia: wake word y ventana de seguimiento
+│   ├── wake_word.py        # detector de openWakeWord y filtro de la entrada de audio (ADR-18)
+│   ├── wake_controller.py  # conecta el wake word con la sesión: sonidos e internet
+│   ├── offline.py          # aviso sin internet (RF-27)
+│   ├── phrases.py          # frases pregrabadas: despedidas (RF-40) y bienvenidas (RF-41)
+│   ├── setup_assets.py     # `tessia-setup`: wake word, aviso sin internet, despedidas y bienvenidas (ADR-19)
 │   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro
 │   └── tools/              # herramientas internas: clock.py (hora), timers.py; no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
@@ -401,3 +407,31 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   (más lenta y con costo).
 - **Consecuencias**: sin costo ni registro. Si Tessia se usara de forma comercial habría que pasar a un plan de pago.
   La ubicación de la casa va en el `.env` (RI-04); si falta, se deduce por IP.
+
+### ADR-18 — Wake word como filtro de la entrada de audio
+
+- **Contexto**: RF-06 y RF-09 piden que Tessia solo atienda después del wake word y que lo demás no salga del dispositivo.
+  En el modo consola, LiveKit lee el micrófono por su cuenta.
+- **Decisión**: un filtro (`WakeWordGate`) envuelve la entrada de audio de la sesión (`AudioInput` de LiveKit, que admite
+  encadenar fuentes). Mientras Tessia duerme, cada frame va solo a openWakeWord y a LiveKit le llega **silencio**:
+  el VAD, el STT y los servicios en la nube nunca ven ese audio. Al detectar el wake word el filtro deja pasar el audio
+  hasta que se cierra la ventana de escucha (`ListeningWindow`). Si LiveKit reemplaza la entrada, el filtro se vuelve a poner.
+- **Alternativas**: un proceso aparte que escuche el micrófono y despierte al agente (dos lectores del mismo micrófono
+  que hay que coordinar); bloquear después del STT (el audio ya se habría transcrito, contra RF-09).
+- **Consecuencias**: un solo flujo de micrófono; la regla de privacidad se prueba con tests (el filtro nunca deja pasar
+  audio real dormido). openWakeWord tarda ~1.5 ms por pedazo de 80 ms en la Mac (medido el 2026-12-12).
+  Fase 1 con el modelo preentrenado "hey jarvis", que solo se activa con pronunciación en inglés; el experimento 02 entrena "Tessia".
+
+### ADR-19 — Audio de ElevenLabs generado en la instalación, fuera del repo
+
+- **Contexto**: el aviso sin internet (RF-27) no puede generarse en el momento, y las despedidas y bienvenidas (RF-40, RF-41) se repiten
+  tanto que no vale la pena sintetizarlas cada vez. El plan gratuito de ElevenLabs no permite
+  uso comercial y exige atribución al publicar ([fuente](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform),
+  consultado 2026-12-12); el repo es público con Apache 2.0, que sí permite uso comercial.
+- **Decisión**: `uv run tessia-setup` los genera una vez con la cuenta de quien instala (muestra caracteres y costo y pide
+  confirmación) y lo guarda en `data/sounds/`, ignorado en git. Si falta alguno, Tessia dice el mismo texto con la voz local.
+  Los sonidos de estado (despertar, frase enviada, dejar de escuchar, aviso de timer) se generan con numpy en el código.
+- **Alternativas**: subirlo con atribución y una excepción de licencia (mezcla licencias en el repo); grabarlo con Kokoro
+  (suena distinto a la voz final).
+- **Consecuencias**: cada instalación hace 13 llamadas a ElevenLabs (~320 caracteres, ≈ 1.3 centavos de dólar). Con un plan de pago (licencia comercial)
+  se podría regenerar y subir.

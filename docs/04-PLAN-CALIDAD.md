@@ -160,17 +160,23 @@ para no gastar los caracteres de ElevenLabs. Se elige en el `.env` (`TTS_PROVIDE
 |  | 10 frases dichas muy bajo: ninguna ejecuta una acción | Manual |
 | RF-05 | Emilio revisa el tono de 20 respuestas | Manual |
 | RF-06 | 10 min de conversación cerca del micrófono sin wake word: Tessia no responde | Manual |
+|  | Ventana de escucha (despertar, seguimiento, aviso de timer) y filtro del wake word | Auto |
 | RF-07 | El sonido de despertar suena en ≤ 300 ms (marca de tiempo en el registro) | Medición |
 | RF-08 | Seguimiento a los 4 s se atiende; a los 8 s, no | Manual |
 |  | La ventana de 6 s se abre y se cierra en el estado del agente | Auto |
-| RF-09 | Sin wake word no hay llamadas a STT en la nube, LLM ni TTS (registro de red durante 10 min) | Revisión |
+| RF-09 | Dormida, el filtro solo deja pasar silencio y se vuelve a poner si LiveKit cambia la entrada | Auto |
+|  | Sin wake word no hay llamadas a STT en la nube, LLM ni TTS (registro de red durante 10 min) | Revisión |
 | RF-10 | Hora y fecha en la zona horaria configurada, con un reloj fijo | Auto |
 | RF-11 | Crear con y sin nombre; rechazar el 11.º y uno de más de 24 h | Auto |
 | RF-12 | "Pon un timer" → pregunta "¿De cuánto tiempo?" | LLM / Manual |
 | RF-13 | Tiempo restante con error ≤ 1 s, con reloj inyectado | Auto |
 | RF-14 | Cancelar por nombre, todos, y el caso ambiguo | Auto (lógica) + Manual (diálogo) |
 | RF-15 | Aviso en ≤ 1 s del vencimiento; se repite hasta 1 min; no interrumpe a media frase (RN-06) | Auto (vencimiento y repetición) + Manual |
-| RF-27 | Con el Wi-Fi apagado, tras el wake word se oye el aviso pregrabado | Manual |
+| RF-40 | Despedida: se reproduce una frase grabada (o la voz local si falta), Tessia se duerme sin esperar la ventana y el LLM no agrega respuesta; «nada» y «ya nada» solos se detectan sin LLM, salvo con un aviso sonando | Auto |
+|  | 10 despedidas dichas con palabras propias: ≥ 9 terminan con la despedida grabada | Manual |
+| RF-41 | Silencio tras el wake word → bienvenida; no se encima si el usuario ya habla; «hola» solo corta el turno sin LLM y «hola, ¿qué hora es?» no | Auto |
+| RF-27 | Sin conexión: aviso grabado o, si falta, voz local; `tessia-setup` no gasta sin confirmación | Auto |
+|  | Con el Wi-Fi apagado, tras el wake word se oye el aviso pregrabado | Manual |
 | RNF-05 | Revisión de que ningún módulo escribe audio a disco | Revisión |
 | RNF-06 | Test que compara las herramientas registradas contra la lista permitida; falla si aparece una nueva sin agregarla a propósito | Auto |
 | RNF-07 | `git grep` de patrones de API keys antes de cada PR; el `.env` está en `.gitignore` | Revisión |
@@ -243,3 +249,5 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-12 | Primera versión (borrador). Decisiones: pruebas solo locales, sin CI; código en inglés y comentarios en español (§3.1); pruebas de voz con Kokoro (§5.1). |
 | 2026-12-12 | Imports siempre al inicio del módulo, con la regla `PLC0415` de ruff (§3.1). |
 | 2026-12-12 | Los tests pasan de cada `git push` a GitHub Actions en cada PR, en macOS (§4). |
+| 2026-12-12 | Verificación de RF-40 (despedida) en §6. |
+| 2026-12-12 | Verificación de RF-41 (bienvenida) en §6. |

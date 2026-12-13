@@ -35,7 +35,12 @@ cd agent
 uv sync                       # crea agent/.venv con Python 3.11 y todas las dependencias
 uv run pre-commit install     # hook: ruff en cada commit
 uv run tessia download-files  # una vez: modelos del detector de turnos
+uv run tessia-setup           # una vez: wake word y frases grabadas (ver abajo)
 ```
+
+`tessia-setup` descarga el wake word a `models/openwakeword/` y genera con ElevenLabs el aviso sin internet,
+las despedidas y las bienvenidas en `data/sounds/` (~320 caracteres; solo las que falten; muestra el costo y pide confirmación). Sin `ELEVENLABS_API_KEY`,
+Tessia dice esas frases con la voz local. Esos audios no se suben al repo por la licencia del plan gratuito ([ADR-19](03-ARQUITECTURA.md#adr-19--audio-de-elevenlabs-generado-en-la-instalación-fuera-del-repo)).
 
 La primera vez que arranca, el agente descarga también Whisper large-v3-turbo y Kokoro a `models/huggingface/`
 (ignorado en git). La descarga solo pasa una vez.
@@ -67,11 +72,25 @@ cd agent
 uv run tessia console
 ```
 
+- **Despiértala con "hey jarvis", pronunciado en inglés** ("jei yárvis"). Es el wake word temporal de la fase 1;
+  el experimento 02 entrena "Tessia". Mientras duerme, nada de lo que se dice sale de la Mac.
+- Después de responder, Tessia sigue escuchando **6 s** por si preguntas algo más, sin repetir el wake word.
+  Mientras suena el aviso de un timer también escucha: basta con "ya" o "páralo".
+- Si solo dices "hey jarvis" y esperas, o solo saludas ("hola"), Tessia contesta con una bienvenida corta
+  y sigue escuchando.
+- Para terminar antes, despídete ("gracias, eso es todo", "nos vemos", "ya nada"): Tessia contesta con una despedida corta
+  y se duerme de inmediato.
 - Habla normalmente; Tessia responde cuando terminas la frase. Puedes interrumpirla hablando.
+- Sonidos de estado:
+
+  | Sonido | Significa |
+  |---|---|
+  | Dos notas subiendo | Te escuchó: despertó |
+  | Un golpe corto y suave | Recibió tu frase y está pensando |
+  | Dos notas bajando | Dejó de escuchar; hay que volver a decir el wake word |
+  | Cuatro notas subiendo | Terminó un timer |
 - Qué puedes pedirle hoy: conversar, la hora y la fecha, y timers ("pon un timer de 10 minutos para la pasta",
   "¿cuánto le falta a la pasta?", "cancela todos los timers"). Cuando suena un aviso, "ya" lo detiene.
-- **Todavía no hay wake word**: en este punto Tessia contesta todo lo que oye (llega en el tercer PR de la fase 1).
-  Cierra la consola cuando no la estés usando.
 - `Ctrl+C` para salir.
 - Cada turno se registra en `data/metrics/AAAA-MM-DD.jsonl` ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)).
 
@@ -97,6 +116,8 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | Tessia no oye nada | macOS no le dio permiso de micrófono a la terminal | Ajustes del Sistema → Privacidad y seguridad → Micrófono |
 | Tessia se oye a sí misma y se interrumpe | Se usan las bocinas de la Mac o de un monitor | Usar AirPods (sin cancelación de eco por ahora) |
 | Error con `turn_detector` al arrancar | Faltan los modelos del detector de turnos | `uv run tessia download-files` |
+| `No está el modelo del wake word` | No se descargó openWakeWord | `uv run tessia-setup` |
+| No despierta con "hey jarvis" | Se pronunció en español ("ja") | Pronunciarlo en inglés: "jei yárvis" |
 
 ## 7. Historial de cambios
 
@@ -104,3 +125,6 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 |---|---|
 | 2026-12-12 | Primera versión: agente en consola. |
 | 2026-12-12 | Hora y timers; variable `TESSIA_TIMEZONE`. |
+| 2026-12-12 | Wake word, ventana de seguimiento, sonidos de estado y `tessia-setup`. |
+| 2026-12-12 | Despedidas pregrabadas en `tessia-setup` (RF-40). |
+| 2026-12-12 | Bienvenidas pregrabadas (RF-41). |

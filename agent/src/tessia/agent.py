@@ -9,6 +9,13 @@ Avisos de timers (RF-15):
   Si preguntó otra cosa, Tessia contesta y al terminar dice "Por cierto, se acabó el timer de…" (lo dice el código,
   no el LLM, para que siempre pase). Las repeticiones siguen 10 s después.
 - `stop_alarm` y también `cancel_timer` paran el aviso: así no importa cuál herramienta elija Haiku.
+
+Bienvenida (RF-41): si la frase completa es solo un saludo («hola», «oye, Tessia»), `on_greeting` pone una
+bienvenida grabada y el turno se corta con `StopResponse`: Haiku no responde.
+
+Despedida (RF-40): «nada», «ya nada» o «eso es todo» solos se detectan sin LLM, como los saludos.
+Con frases más largas decide Haiku: `end_conversation` no regresa nada, así que Haiku no genera otra respuesta;
+la despedida grabada y el volver a dormir los hace quien pasa `on_goodbye` (el WakeController).
 """
 
 from __future__ import annotations
@@ -16,13 +23,15 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable
 
-from livekit.agents import Agent, function_tool, llm
+from livekit.agents import Agent, StopResponse, function_tool, llm
 from livekit.agents.voice import SpeechHandle
 from livekit.agents.voice.events import AgentStateChangedEvent
 
+from tessia.phrases import is_farewell, is_greeting
 from tessia.prompts import INSTRUCTIONS
-from tessia.sounds import TIMER_CHIME, play
+from tessia.sounds import SENT_SOUND, TIMER_CHIME, play
 from tessia.tools.clock import Clock
 from tessia.tools.timers import (
     AlarmManager,
@@ -47,8 +56,17 @@ ALARM_NOTE = (
 
 
 class Tessia(Agent):
-    def __init__(self, clock: Clock, timers: TimerManager | None = None, alarms: AlarmManager | None = None) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        timers: TimerManager | None = None,
+        alarms: AlarmManager | None = None,
+        on_goodbye: Callable[[], None] | None = None,
+        on_greeting: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(instructions=INSTRUCTIONS)
+        self._on_goodbye = on_goodbye
+        self._on_greeting = on_greeting
         self._clock = clock
         self._timers = timers or TimerManager()
         self._alarms = alarms or AlarmManager()
@@ -71,7 +89,26 @@ class Tessia(Agent):
             with contextlib.suppress(asyncio.CancelledError):
                 await self._watcher
 
+    @property
+    def alarm_ringing(self) -> bool:
+        return self._alarms.ringing
+
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
+        # Frases que no necesitan LLM. Con un aviso sonando, Haiku decide (puede ser "ya", "páralo").
+        text = new_message.text_content or ""
+        if not self._alarms.ringing:
+            # Solo saludó: bienvenida grabada (RF-41)
+            if self._on_greeting and is_greeting(text):
+                logger.info("Solo un saludo: bienvenida grabada, sin LLM")
+                self._on_greeting()
+                raise StopResponse()
+            # Solo cerró («nada», «ya nada»): despedida grabada y a dormir (RF-40)
+            if self._on_goodbye and is_farewell(text):
+                logger.info("Solo una despedida: despedida grabada, sin LLM")
+                self._on_goodbye()
+                raise StopResponse()
+        # Indicador de "frase enviada": Tessia ya tiene tu frase y está pensando la respuesta
+        self.session.say("", audio=play(SENT_SOUND), add_to_chat_ctx=False)
         if self._alarms.ringing:
             turn_ctx.add_message(role="system", content=ALARM_NOTE.format(timers=self._alarms.describe_ringing()))
             self._reminder_pending = True
@@ -212,3 +249,12 @@ class Tessia(Agent):
         if stopped is None:
             return "No había ningún aviso sonando."
         return f"Aviso detenido: {stopped}." + self._still_running()
+
+    @function_tool
+    async def end_conversation(self) -> None:
+        """El usuario se despide o dice que ya terminó: «gracias, eso es todo», «nada», «ya nada», «nos vemos», «adiós»,
+        «bye». Llámala sin escribir nada antes ni después: Tessia se despide con una frase grabada y deja de escuchar.
+        No la uses si en la misma frase pide algo más; primero atiende lo que pidió."""
+        logger.info("El usuario se despidió")
+        if self._on_goodbye is not None:
+            self._on_goodbye()

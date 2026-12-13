@@ -99,7 +99,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 - **Visión** en `docs/01-VISION.md` y **SRS** en `docs/02-SRS.md` (borradores, 2026-12-12): MVP para el **2027-01-31**
   (fase 1 el 2026-12-31), ≥ 10 h/semana; satélites opcionales; búsqueda con Tavily (ADR-16), clima con Open-Meteo (ADR-17);
   la música se pausa al despertar y se reanuda al terminar (RF-39).
-- **Arquitectura v2** en `docs/03-ARQUITECTURA.md` (borrador, 15 ADR). Decisiones clave del 2026-12-11:
+- **Arquitectura v2** en `docs/03-ARQUITECTURA.md` (borrador, 19 ADR). Decisiones clave del 2026-12-11:
   - **Sin compra de hardware por ahora**: se desarrolla en la MacBook; el servidor 24/7 se pospone (AWS Free plan solo temporal).
   - **Docker solo para infraestructura** (LiveKit server, Postgres) cuando haga falta; el agente corre nativo en la Mac.
   - **Primer cliente: consola**; el cliente web después.
@@ -110,7 +110,9 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   ningún test automático gasta dinero (marca `llm` opcional); métricas por turno en `data/metrics/` (JSON Lines, sin texto).
   **Pruebas de voz con Kokoro, no ElevenLabs** (solo la medición final de OBJ-03 usa ElevenLabs, con permiso previo).
 - **Fase 1 en curso**, en 3 PR (2026-12-12): 1) base (uv, mlx-whisper, Haiku, Kokoro por defecto, métricas, pre-commit, `05-SETUP`);
-  2) hora y timers; 3) wake word envolviendo el `AudioInput` de LiveKit, ventana de 6 s y aviso sin internet.
+  2) hora y timers; 3) wake word envolviendo el `AudioInput` de LiveKit (ADR-18), ventana de 6 s, sonidos de estado
+  y aviso sin internet generado con ElevenLabs en `tessia-setup`, fuera de git por licencia (ADR-19).
+  Wake word temporal "hey jarvis": solo se activa pronunciado en inglés.
 - **Siguientes pasos** (en orden):
   1. Agente en `agent/` según los RF de la fase 1 del SRS (modo consola, wake word preentrenado, hora, timers, tests),
      con `docs/05-SETUP.md` en el mismo PR. Antes: instalar uv y copiar el `.env` del experimento 01 a la raíz.
