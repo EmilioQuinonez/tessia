@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from tessia import wake_controller as wc
-from tessia.farewell import FAREWELL_PHRASES, farewell_audio_path
 from tessia.offline import OFFLINE_TEXT, offline_audio_path, write_wav
+from tessia.phrases import FAREWELLS, GREETINGS
 from tessia.sounds import SLEEP_SOUND, WAKE_SOUND
 from tessia.wake_controller import WakeController
 from tessia.wake_word import WakeWordDetector, WakeWordGate
@@ -153,8 +153,8 @@ async def test_speaking_state_counts_as_busy(tmp_path: Path, played_frames):
 
 async def test_goodbye_plays_recorded_farewell_and_sleeps_at_once(tmp_path: Path, played_frames):
     """RF-40: despedida grabada + sonido de dormir, sin esperar la ventana de seguimiento."""
-    for i in range(len(FAREWELL_PHRASES)):
-        write_wav(farewell_audio_path(tmp_path, i), b"\x00\x00" * 2400, 24_000)
+    for i in range(len(FAREWELLS.texts)):
+        write_wav(FAREWELLS.audio_path(tmp_path, i), b"\x00\x00" * 2400, 24_000)
     controller, session = make(tmp_path)
     controller.window.wake()
 
@@ -162,7 +162,7 @@ async def test_goodbye_plays_recorded_farewell_and_sleeps_at_once(tmp_path: Path
 
     assert not controller.window.is_listening()
     assert len(session.played) == 2 and session.played[1] == SLEEP_SOUND
-    assert session.said and session.said[0] in FAREWELL_PHRASES  # el texto queda en el historial
+    assert session.said and session.said[0] in FAREWELLS.texts  # el texto queda en el historial
     assert controller.window.tick() is False  # ya dormida: no suena otra vez el sonido de dormir
 
 
@@ -173,7 +173,7 @@ async def test_goodbye_without_recordings_uses_configured_voice(tmp_path: Path, 
     controller.say_goodbye()
 
     assert session.played == [SLEEP_SOUND]  # la frase la sintetiza la TTS
-    assert session.said[0] in FAREWELL_PHRASES
+    assert session.said[0] in FAREWELLS.texts
     assert not controller.window.is_listening()
 
 
@@ -189,3 +189,44 @@ async def test_goodbye_reply_does_not_reopen_the_window(tmp_path: Path, played_f
 
     assert not controller.window.is_listening()
     await controller.aclose()
+
+
+@pytest.fixture
+def quick_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(wc, "GREETING_DELAY_S", 0.02)
+
+
+async def test_silence_after_wake_word_gets_a_recorded_greeting(tmp_path: Path, played_frames, quick_greeting):
+    """RF-41: «hey jarvis» y nada más → bienvenida grabada, sin LLM."""
+    write_wav(GREETINGS.audio_path(tmp_path, 0), b"\x00\x00" * 2400, 24_000)
+    controller, session = make(tmp_path)
+
+    controller._on_wake()
+    await asyncio.sleep(0.08)
+
+    assert session.played[0] == WAKE_SOUND
+    assert session.said and session.said[0] in GREETINGS.texts
+    assert controller.window.is_listening()  # sigue escuchando la pregunta
+
+
+async def test_no_greeting_if_user_starts_talking(tmp_path: Path, played_frames, quick_greeting):
+    """«Hey jarvis, ¿qué hora es?» de corrido: no se encima el saludo."""
+    controller, session = make(tmp_path)
+    controller.attach()
+
+    controller._on_wake()
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="speaking", new_state="listening"))
+    await asyncio.sleep(0.08)
+
+    assert session.said == []
+    await controller.aclose()
+
+
+async def test_no_greeting_without_internet(tmp_path: Path, played_frames, quick_greeting):
+    controller, session = make(tmp_path, online=False)
+
+    controller._on_wake()
+    await asyncio.sleep(0.08)
+
+    assert session.said == [OFFLINE_TEXT]

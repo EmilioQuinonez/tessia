@@ -3,6 +3,7 @@
 Flujo (CU-01):
 1. Dormida: el audio solo va al detector del wake word; a LiveKit le llega silencio (RF-09).
 2. Wake word → sonido de despertar (RF-07) y, en paralelo, se revisa si hay internet (RF-27).
+   Si en 1.5 s nadie habla, Tessia saluda con una frase grabada (RF-41).
 3. El usuario habla; al cerrarse su turno suena "frase enviada" (lo pone el agente) y Tessia responde.
 4. Ventana de seguimiento de 6 s (RF-08); si nadie habla, sonido de "deja de escuchar" y vuelve a dormir.
 5. Si el usuario se despide (RF-40), despedida grabada, sonido de "deja de escuchar" y a dormir sin esperar.
@@ -18,15 +19,18 @@ from pathlib import Path
 
 from livekit.agents import AgentSession
 
-from tessia.farewell import Farewells
 from tessia.listening import ListeningWindow
 from tessia.offline import OFFLINE_TEXT, has_internet, load_wav_frames, offline_audio_path
+from tessia.phrases import FAREWELLS, GREETINGS, RecordedPhrase, RecordedPhrases
 from tessia.sounds import SLEEP_SOUND, WAKE_SOUND, play
 from tessia.wake_word import WakeWordDetector, WakeWordGate
 
 logger = logging.getLogger(__name__)
 
 TICK_INTERVAL_S = 0.1
+# Si después del wake word nadie habla en este tiempo, Tessia saluda (RF-41).
+# Antes se encimaría con «hey jarvis, ¿qué hora es?», que se dice de corrido.
+GREETING_DELAY_S = 1.5
 
 
 class WakeController:
@@ -46,12 +50,16 @@ class WakeController:
         self._offline_frames = load_wav_frames(offline_audio_path(data_dir))
         if self._offline_frames is None:
             logger.warning("No existe el aviso sin internet grabado; se usará la voz local (uv run tessia-setup)")
-        self._farewells = Farewells(data_dir)
-        if self._farewells.missing:
+        self._alarm_ringing = alarm_ringing
+        self._farewells = RecordedPhrases(data_dir, FAREWELLS)
+        self._greetings = RecordedPhrases(data_dir, GREETINGS)
+        missing = self._farewells.missing + self._greetings.missing
+        if missing:
             logger.warning(
-                "Faltan %d despedidas grabadas; esas se dirán con la voz configurada (uv run tessia-setup)",
-                self._farewells.missing,
+                "Faltan %d frases grabadas; esas se dirán con la voz configurada (uv run tessia-setup)", missing
             )
+        self._spoke_since_wake = False
+        self._after_wake: asyncio.Task[None] | None = None
         self._ticker: asyncio.Task[None] | None = None
 
     @property
@@ -87,6 +95,8 @@ class WakeController:
         return True
 
     async def aclose(self) -> None:
+        if self._after_wake:
+            self._after_wake.cancel()
         if self._ticker:
             self._ticker.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -97,7 +107,14 @@ class WakeController:
     def _on_wake(self) -> None:
         self._window.wake()
         self._play(WAKE_SOUND)
-        asyncio.get_running_loop().create_task(self._check_internet())
+        self._spoke_since_wake = False
+        if self._after_wake:
+            self._after_wake.cancel()
+        self._after_wake = asyncio.get_running_loop().create_task(self._check_internet_then_greet())
+
+    def greet(self) -> None:
+        """Bienvenida grabada (RF-41). No entra al historial: no aporta nada a la conversación."""
+        self._say_recorded(self._greetings.pick(), add_to_chat_ctx=False)
 
     def say_goodbye(self) -> None:
         """El usuario se despidió: a dormir ya (sin ventana de seguimiento), despedida y sonido de dormir.
@@ -106,13 +123,12 @@ class WakeController:
         """
         self._window.sleep()
         self._detector.reset()
-        farewell = self._farewells.pick()
-        audio = play(farewell.frames) if farewell.frames is not None else None
-        self._session.say(farewell.text, audio=audio)
+        self._say_recorded(self._farewells.pick(), add_to_chat_ctx=True)
         self._play(SLEEP_SOUND)
 
     def _on_user_state(self, ev) -> None:
         if ev.new_state == "speaking":
+            self._spoke_since_wake = True
             self._window.user_started_speaking()
         elif ev.old_state == "speaking":
             self._window.user_stopped_speaking()
@@ -135,10 +151,19 @@ class WakeController:
             except Exception:
                 logger.exception("Error al revisar la ventana de escucha")
 
-    async def _check_internet(self) -> None:
-        online = await asyncio.get_running_loop().run_in_executor(None, self._internet_check)
-        if online:
+    async def _check_internet_then_greet(self) -> None:
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        online = await loop.run_in_executor(None, self._internet_check)
+        if not online:
+            self._go_offline()
             return
+        await asyncio.sleep(max(0.0, GREETING_DELAY_S - (loop.time() - started)))
+        if self._window.idle and not self._spoke_since_wake and not self._alarm_ringing():
+            logger.info("Nadie habló después del wake word: bienvenida")
+            self.greet()
+
+    def _go_offline(self) -> None:
         logger.warning("Sin internet: se reproduce el aviso y Tessia vuelve a dormir")
         self._window.sleep()
         self._detector.reset()
@@ -146,6 +171,10 @@ class WakeController:
             self._play(self._offline_frames)
         else:
             self._session.say(OFFLINE_TEXT, add_to_chat_ctx=False)
+
+    def _say_recorded(self, phrase: RecordedPhrase, *, add_to_chat_ctx: bool) -> None:
+        audio = play(phrase.frames) if phrase.frames is not None else None
+        self._session.say(phrase.text, audio=audio, add_to_chat_ctx=add_to_chat_ctx)
 
     def _play(self, frames) -> None:
         self._session.say("", audio=play(frames), add_to_chat_ctx=False)

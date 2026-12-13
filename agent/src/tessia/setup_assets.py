@@ -1,7 +1,8 @@
 """`uv run tessia-setup`: descarga y genera lo que el agente necesita y no vive en git.
 
 1. Modelos de openWakeWord ("hey jarvis") en `models/openwakeword/` ($0).
-2. Aviso sin internet y despedidas con la voz de ElevenLabs en `data/sounds/` (gasta caracteres: pide confirmación).
+2. Aviso sin internet, despedidas y bienvenidas con la voz de ElevenLabs en `data/sounds/`
+   (gasta caracteres: pide confirmación).
 """
 
 from __future__ import annotations
@@ -22,8 +23,8 @@ from tessia.config import (
     ConfigError,
     load_settings,
 )
-from tessia.farewell import FAREWELL_PHRASES, farewell_audio_path
 from tessia.offline import OFFLINE_TEXT, offline_audio_path, write_wav
+from tessia.phrases import FAREWELLS, GREETINGS
 
 # Nombre con el que openWakeWord publica el modelo preentrenado
 OWW_DOWNLOAD_NAME = "hey_jarvis"
@@ -58,14 +59,15 @@ def synthesize_elevenlabs(text: str, api_key: str, voice_id: str) -> bytes:
 
 
 def voice_assets(data_dir: Path) -> list[tuple[str, Path]]:
-    """Frases que se graban con ElevenLabs: (texto, archivo)."""
+    """Frases que se graban con ElevenLabs: (texto, archivo). Aviso sin internet, despedidas y bienvenidas."""
     assets = [(OFFLINE_TEXT, offline_audio_path(data_dir))]
-    assets += [(text, farewell_audio_path(data_dir, i)) for i, text in enumerate(FAREWELL_PHRASES)]
+    for phrases in (FAREWELLS, GREETINGS):
+        assets += [(text, phrases.audio_path(data_dir, i)) for i, text in enumerate(phrases.texts)]
     return assets
 
 
 def generate_voice_assets(*, assume_yes: bool, force: bool) -> None:
-    """Graba el aviso sin internet y las despedidas que falten, con una sola confirmación para todo."""
+    """Graba las frases que falten, con una sola confirmación para todo."""
     settings = load_settings()
     pending = [(text, path) for text, path in voice_assets(settings.data_dir) if force or not path.exists()]
     if not pending:

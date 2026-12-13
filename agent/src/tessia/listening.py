@@ -37,6 +37,11 @@ class ListeningWindow:
     def awake(self) -> bool:
         return self._awake
 
+    @property
+    def idle(self) -> bool:
+        """Despierta y sin que nadie hable: ni el usuario ni Tessia."""
+        return self._awake and not self._user_speaking and not self._replying
+
     def is_listening(self) -> bool:
         """¿Se deja pasar el audio a LiveKit? Si no, se descarta en el dispositivo (RF-09)."""
         return self._awake or self._alarm_ringing()
