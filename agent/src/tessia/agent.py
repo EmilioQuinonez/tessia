@@ -10,6 +10,9 @@ Avisos de timers (RF-15):
   no el LLM, para que siempre pase). Las repeticiones siguen 10 s después.
 - `stop_alarm` y también `cancel_timer` paran el aviso: así no importa cuál herramienta elija Haiku.
 
+Bienvenida (RF-41): si la frase completa es solo un saludo («hola», «oye, Tessia»), `on_greeting` pone una
+bienvenida grabada y el turno se corta con `StopResponse`: Haiku no responde.
+
 Despedida (RF-40): `end_conversation` no regresa nada, así que Haiku no genera otra respuesta; la despedida grabada
 y el volver a dormir los hace quien pasa `on_goodbye` (el WakeController).
 """
@@ -21,10 +24,11 @@ import contextlib
 import logging
 from collections.abc import Callable
 
-from livekit.agents import Agent, function_tool, llm
+from livekit.agents import Agent, StopResponse, function_tool, llm
 from livekit.agents.voice import SpeechHandle
 from livekit.agents.voice.events import AgentStateChangedEvent
 
+from tessia.phrases import is_greeting
 from tessia.prompts import INSTRUCTIONS
 from tessia.sounds import SENT_SOUND, TIMER_CHIME, play
 from tessia.tools.clock import Clock
@@ -57,9 +61,11 @@ class Tessia(Agent):
         timers: TimerManager | None = None,
         alarms: AlarmManager | None = None,
         on_goodbye: Callable[[], None] | None = None,
+        on_greeting: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(instructions=INSTRUCTIONS)
         self._on_goodbye = on_goodbye
+        self._on_greeting = on_greeting
         self._clock = clock
         self._timers = timers or TimerManager()
         self._alarms = alarms or AlarmManager()
@@ -87,6 +93,11 @@ class Tessia(Agent):
         return self._alarms.ringing
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
+        # Solo saludó: bienvenida grabada, sin LLM (RF-41). Con un aviso sonando, Haiku decide (puede ser "ya").
+        if self._on_greeting and not self._alarms.ringing and is_greeting(new_message.text_content or ""):
+            logger.info("Solo un saludo: bienvenida grabada, sin LLM")
+            self._on_greeting()
+            raise StopResponse()
         # Indicador de "frase enviada": Tessia ya tiene tu frase y está pensando la respuesta
         self.session.say("", audio=play(SENT_SOUND), add_to_chat_ctx=False)
         if self._alarms.ringing:

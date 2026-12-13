@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
-from livekit.agents import llm
+from livekit.agents import StopResponse, llm
 
 from tessia import agent as agent_module
 from tessia.agent import Tessia
@@ -341,3 +341,43 @@ async def test_end_conversation_calls_goodbye_and_asks_no_reply(mono: FakeClock)
 
     assert await tessia.end_conversation() is None
     assert goodbyes == [True]
+
+
+class GreetingSession:
+    def __init__(self) -> None:
+        self.said: list = []
+
+    def say(self, text, *, audio=None, add_to_chat_ctx=True):
+        self.said.append(text)
+
+
+def make_greeting_tessia(mono: FakeClock, monkeypatch: pytest.MonkeyPatch) -> tuple[Tessia, list[bool]]:
+    greetings: list[bool] = []
+    tessia = Tessia(
+        clock=Clock(ZoneInfo("America/Mexico_City")),
+        alarms=AlarmManager(clock=mono),
+        on_greeting=lambda: greetings.append(True),
+    )
+    fake = GreetingSession()
+    monkeypatch.setattr(Tessia, "session", property(lambda self: fake))
+    return tessia, greetings
+
+
+async def test_greeting_alone_is_answered_without_llm(mono: FakeClock, monkeypatch: pytest.MonkeyPatch):
+    """RF-41: «hola» → bienvenida grabada; StopResponse corta el turno y Haiku no responde."""
+    tessia, greetings = make_greeting_tessia(mono, monkeypatch)
+    message = llm.ChatMessage(role="user", content=["Hola, Tessia."])
+
+    with pytest.raises(StopResponse):
+        await tessia.on_user_turn_completed(llm.ChatContext(), message)
+
+    assert greetings == [True]
+
+
+async def test_greeting_with_a_question_goes_to_the_llm(mono: FakeClock, monkeypatch: pytest.MonkeyPatch):
+    tessia, greetings = make_greeting_tessia(mono, monkeypatch)
+    message = llm.ChatMessage(role="user", content=["Hola, ¿qué hora es?"])
+
+    await tessia.on_user_turn_completed(llm.ChatContext(), message)
+
+    assert greetings == []
