@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -43,6 +44,9 @@ class WakeController:
         data_dir: Path,
         alarm_ringing: Callable[[], bool],
         internet_check: Callable[[], bool] = has_internet,
+        on_wake_sound: Callable[[int], None] | None = None,
+        on_interrupt: Callable[[], None] | None = None,
+        perf_counter: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._session = session
         self._detector = detector
@@ -59,6 +63,10 @@ class WakeController:
             logger.warning(
                 "Faltan %d frases grabadas; esas se dirán con la voz configurada (uv run tessia-setup)", missing
             )
+        self._on_wake_sound = on_wake_sound
+        self._on_interrupt = on_interrupt
+        self._perf = perf_counter
+        self._woke_at: float | None = None  # para medir cuánto tarda en sonar el despertar (RF-07)
         self._spoke_since_wake = False
         self._after_wake: asyncio.Task[None] | None = None
         self._ticker: asyncio.Task[None] | None = None
@@ -109,6 +117,7 @@ class WakeController:
         if self._window.protecting_reply:
             self._interrupt_reply()
         self._window.wake()
+        self._woke_at = self._perf()
         self._play(WAKE_SOUND)
         self._spoke_since_wake = False
         if self._after_wake:
@@ -122,6 +131,9 @@ class WakeController:
             self._session.interrupt()
         except RuntimeError:
             logger.warning("No se pudo interrumpir la respuesta", exc_info=True)
+            return
+        if self._on_interrupt:
+            self._on_interrupt()
 
     def greet(self) -> None:
         """Bienvenida grabada (RF-41). No entra al historial: no aporta nada a la conversación."""
@@ -145,6 +157,13 @@ class WakeController:
             self._window.user_stopped_speaking()
 
     def _on_agent_state(self, ev) -> None:
+        if ev.new_state == "speaking" and self._woke_at is not None:
+            # Lo primero que suena después del wake word es el sonido de despertar (RF-07)
+            delay_ms = round((self._perf() - self._woke_at) * 1000)
+            self._woke_at = None
+            logger.info("Sonido de despertar: %d ms después del wake word", delay_ms)
+            if self._on_wake_sound:
+                self._on_wake_sound(delay_ms)
         if ev.new_state in ("thinking", "speaking"):
             self._window.agent_busy()
         elif ev.new_state == "listening":

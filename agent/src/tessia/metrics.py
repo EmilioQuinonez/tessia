@@ -62,6 +62,7 @@ class TurnMetrics:
     llm_ttft_ms: int | None = None
     tts_ttfb_ms: int | None = None
     total_ms: int | None = None
+    wake_sound_ms: int | None = None
     tools: list[str] = field(default_factory=list)
     tts_chars: int = 0
     llm_in_tokens: int = 0
@@ -111,6 +112,7 @@ class MetricsRecorder:
         self._user_stopped_at: float | None = None
         self._agent_speaking = False
         self._non_reply_speech: set[str] = set()
+        self._pending_wake_sound_ms: int | None = None
         prune_old_files(directory, METRICS_RETENTION_DAYS, today=now().date())
 
     @property
@@ -123,6 +125,19 @@ class MetricsRecorder:
         if self._agent_speaking and self._turn is not None:
             self._turn.interrupted = True
 
+    def reply_interrupted(self) -> None:
+        """El wake word cortó la respuesta (RF-03). Mientras Tessia responde, el VAD no oye al usuario
+        (ADR-20), así que `user_started_speaking` ya no marca la interrupción."""
+        if self._turn is not None:
+            self._turn.interrupted = True
+
+    def wake_sound_played(self, delay_ms: int) -> None:
+        """RF-07: el sonido de despertar empezó `delay_ms` después de detectar el wake word.
+
+        Se guarda en el turno que sigue al despertar (si nadie habla después, no se guarda).
+        """
+        self._pending_wake_sound_ms = delay_ms
+
     def user_stopped_speaking(self) -> None:
         """Empieza un turno nuevo; el anterior se guarda."""
         self.flush()
@@ -130,7 +145,9 @@ class MetricsRecorder:
             ts=self._now().isoformat(timespec="seconds"),
             stt_provider=self._stt_provider,
             tts_provider=self._tts_provider,
+            wake_sound_ms=self._pending_wake_sound_ms,
         )
+        self._pending_wake_sound_ms = None
         self._user_stopped_at = self._perf()
 
     def speech_created(self, speech_id: str, *, is_reply: bool) -> None:

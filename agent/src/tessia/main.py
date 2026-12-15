@@ -124,6 +124,8 @@ async def entrypoint(ctx: JobContext) -> None:
         ctx.proc.userdata["wake_detector"],
         data_dir=settings.data_dir,
         alarm_ringing=lambda: tessia.alarm_ringing,
+        on_wake_sound=recorder.wake_sound_played,
+        on_interrupt=recorder.reply_interrupted,
     )
 
     async def _on_shutdown() -> None:

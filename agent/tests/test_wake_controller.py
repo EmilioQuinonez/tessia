@@ -262,3 +262,51 @@ async def test_wake_word_while_asleep_does_not_interrupt(tmp_path: Path, played_
     await asyncio.sleep(0.05)
 
     assert session.interrupts == 0
+
+
+async def test_measures_wake_sound_delay(tmp_path: Path, played_frames):
+    """RF-07: del wake word a que empieza a sonar el despertar."""
+    t = [10.0]
+    measured: list[int] = []
+    session = FakeSession()
+    controller = WakeController(
+        session,
+        WakeWordDetector(FakeModel()),
+        data_dir=tmp_path,
+        alarm_ringing=lambda: False,
+        internet_check=lambda: True,
+        on_wake_sound=measured.append,
+        perf_counter=lambda: t[0],
+    )
+    controller.attach()
+
+    controller._on_wake()
+    t[0] += 0.08
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+
+    assert measured == [80]  # solo lo primero que suena después del wake word
+    await controller.aclose()
+
+
+async def test_wake_word_interruption_is_reported(tmp_path: Path, played_frames):
+    reported: list[bool] = []
+    session = FakeSession()
+    controller = WakeController(
+        session,
+        WakeWordDetector(FakeModel()),
+        data_dir=tmp_path,
+        alarm_ringing=lambda: False,
+        internet_check=lambda: True,
+        on_interrupt=lambda: reported.append(True),
+    )
+    controller.attach()
+    controller._on_wake()
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="speaking", new_state="listening"))
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="thinking", new_state="speaking"))
+
+    controller._on_wake()
+
+    assert reported == [True]
+    await controller.aclose()
