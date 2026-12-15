@@ -222,3 +222,26 @@ def test_streaming_stt_request_is_ignored(tmp_path: Path):
 
     [line] = read_lines(tmp_path / "2026-12-12.jsonl")
     assert line["stt_request_ms"] is None
+
+
+def test_wake_sound_delay_goes_to_the_next_turn(tmp_path: Path):
+    """RF-07: el tiempo del sonido de despertar se guarda en el turno que sigue."""
+    rec = make_recorder(tmp_path, FakeClock())
+    rec.wake_sound_played(120)
+    rec.user_stopped_speaking()
+    rec.user_stopped_speaking()  # el siguiente turno ya no lo lleva
+    rec.flush()
+
+    first, second = read_lines(tmp_path / "2026-12-12.jsonl")
+    assert first["wake_sound_ms"] == 120
+    assert second["wake_sound_ms"] is None
+
+
+def test_wake_word_interruption_is_marked(tmp_path: Path):
+    """ADR-20: el VAD no oye al usuario mientras Tessia responde; la interrupción la avisa el wake word."""
+    rec = make_recorder(tmp_path, FakeClock())
+    rec.user_stopped_speaking()
+    rec.agent_started_speaking()
+    rec.reply_interrupted()
+
+    assert rec.current is not None and rec.current.interrupted
