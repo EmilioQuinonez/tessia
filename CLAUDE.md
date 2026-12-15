@@ -117,8 +117,8 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   Wake word temporal "hey jarvis": solo se activa pronunciado en inglés.
   **Pendiente de la fase 1**: mediciones formales de RF-03, RF-04, RF-06 y RF-07 (ver roadmap).
 - **Siguientes pasos** (en orden):
-  1. Revisar la latencia del STT (~1.25 s en el agente contra 0.7–0.85 s en el experimento 01; hipótesis: Kokoro compite
-     por la GPU, sin medir) y las mediciones formales pendientes de la fase 1.
+  1. Mediciones formales pendientes de la fase 1 y revisar las respuestas vacías del LLM (thinking que agota `max_tokens`).
+     La latencia del STT ya se revisó (2026-12-14): no hay regresión, los ~1.25 s incluían los 0.55 s de silencio del VAD.
   2. Documento del experimento 02 (wake word "Tessia", primero el plan); puede ir en paralelo a la fase 3.
   3. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.

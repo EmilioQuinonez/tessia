@@ -63,7 +63,10 @@ gantt
 | Terminado cuando | Todos los Must de la fase pasan su verificación ([plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito)) y el guion de voz está en el PR de cierre |
 | Entrega | 3 PR: #9 base y conversación · #10 hora y timers · #11 wake word, ventana de seguimiento, sonidos de estado, aviso sin internet y frases grabadas |
 | Resultado | Funciona de punta a punta en la consola; Emilio hizo la prueba manual del guion en cada PR. Se agregaron, a partir de esas pruebas, frases equivalentes y el "por cierto" de los avisos (RF-15), la despedida (RF-40) y la bienvenida (RF-41), todas grabadas. 187 tests; cobertura de `tessia/tools/` 98 % |
-| Pendiente | Mediciones formales del [plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito) que no se han hecho: RF-03 (interrupción ≤ 1 s), RF-04 (10 frases muy bajas), RF-06 (10 min sin wake word), RF-07 (sonido ≤ 300 ms). También revisar por qué el STT tarda ~1.25 s (0.7–0.85 s en el experimento 01) |
+| Pendiente | Mediciones formales del [plan de calidad §6](04-PLAN-CALIDAD.md#6-verificación-por-requisito) que no se han hecho: RF-03 (interrupción ≤ 1 s), RF-04 (10 frases muy bajas), RF-06 (10 min sin wake word), RF-07 (sonido ≤ 300 ms). |
+| Revisado | **Latencia del STT (2026-12-14): no hay regresión.** Los ~1.25 s eran el `transcription_delay` de LiveKit, que se mide desde la última palabra e incluye los 0.55 s de silencio del VAD: 1.25 − 0.55 ≈ 0.70 s de Whisper, igual que en la etapa A del experimento 01. El fin de turno + STT (mediana 1,311 ms) también coincide con la etapa B (1,275–1,408 ms). Para no volver a confundirlos, las métricas separan `transcript_ms` y `stt_request_ms` ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)) |
+| Hallazgo | En 3 de 74 turnos del 2026-12-12 el LLM usó los 400 tokens de `max_tokens` sin generar texto y Tessia no contestó (sospecha: el thinking adaptativo se los acabó). Por revisar en una rama `fix/…` aparte; `llm_empty_replies` lo cuenta |
+| Hallazgo | Confirmado con 6 turnos el 2026-12-14: Whisper solo tarda 698 ms (mediana). El cuello de botella real es el **TTFT del LLM: ~1.4 s** (≈ 0.5 s en el experimento 01), que deja el total en ~4 s. Sospecha sin medir: thinking adaptativo con herramientas y prompt más largo. Un turno con Whisper en 1,991 ms justo después de una interrupción (¿Kokoro sintetizando a la vez?); un solo caso |
 
 ### Experimento 02 — Wake word "Tessia"
 
@@ -123,3 +126,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 |---|---|
 | 2026-12-12 | Primera versión (borrador). |
 | 2026-12-12 | Fase 1 completada (PR #9–#11), con mediciones formales pendientes; RF-40 y RF-41 agregados en las pruebas manuales. |
+| 2026-12-14 | Latencia del STT revisada (no hay regresión); hallazgo de respuestas vacías del LLM. |
