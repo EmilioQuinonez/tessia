@@ -1,0 +1,29 @@
+# Experimento 02 — wake word "Tessia" (spike, no producción)
+# Detector
+openwakeword==0.6.0
+# Entrenamiento (el extra `full` de openWakeWord fija TensorFlow 2.8, que no existe en Python 3.11/ARM;
+# no hace falta porque el modelo se exporta a ONNX con torch.onnx)
+torch==2.8.0       # 2.9+ quitó torchaudio.info, que usan openWakeWord y torch-audiomentations
+torchaudio==2.8.0
+torchinfo
+torchmetrics
+speechbrain<1
+audiomentations
+torch-audiomentations
+acoustics
+scipy<1.15        # acoustics usa scipy.special.sph_harm, que ya no existe en versiones nuevas
+pronouncing
+mutagen
+pyyaml
+onnx
+onnxscript
+# Datos
+huggingface_hub
+pyarrow
+# TTS locales para muestras sintéticas
+kokoro
+piper-tts
+# Utilidades
+numpy
+soundfile
+sounddevice      # grabar con los AirPods Max
