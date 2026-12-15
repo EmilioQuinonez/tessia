@@ -101,7 +101,7 @@ sequenceDiagram
     end
     LLM-->>TTS: tokens (streaming)
     TTS-->>U: audio (streaming)
-    U-)VAD: interrumpe (barge-in)
+    U-)VAD: wake word (interrumpe)
     VAD-)TTS: cancelar reproducción
 ```
 
@@ -117,8 +117,11 @@ sequenceDiagram
 
 ### Interrupción (barge-in)
 
-Si el usuario habla mientras Tessia responde, el VAD lo detecta, LiveKit **cancela** la reproducción y la generación
-pendiente, y el nuevo turno empieza. Validado en el experimento 01 sin necesidad de LiveKit Cloud.
+Mientras Tessia piensa o habla, **solo el wake word la interrumpe** ([ADR-20](#adr-20--solo-el-wake-word-interrumpe)):
+el filtro del wake word le manda silencio a LiveKit y analiza el micrófono. Al oír el wake word, LiveKit **cancela**
+la reproducción y la generación pendiente, y el audio vuelve a pasar para el nuevo turno. Así un estornudo o una
+plática de fondo no cortan la respuesta. Excepción: mientras suena un aviso de timer el micrófono pasa directo,
+para que "páralo" funcione sin wake word (RF-15). La interrupción por voz (VAD) se validó en el experimento 01.
 
 ### Estilo de las respuestas
 
@@ -435,3 +438,17 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   (suena distinto a la voz final).
 - **Consecuencias**: cada instalación hace 13 llamadas a ElevenLabs (~320 caracteres, ≈ 1.3 centavos de dólar). Con un plan de pago (licencia comercial)
   se podría regenerar y subir.
+
+### ADR-20 — Solo el wake word interrumpe
+
+- **Contexto**: con la interrupción por voz de LiveKit (RF-03 original), basta ~0.5 s de "voz" para cortar a Tessia.
+  En la prueba manual del 2026-12-14 un estornudo la cortaba; si Whisper "transcribe" el ruido, LiveKit no reanuda la respuesta.
+- **Decisión**: mientras Tessia piensa o habla, `WakeWordGate` trata el audio como cuando está dormida: lo analiza con
+  openWakeWord y a LiveKit le manda silencio. Al detectar el wake word llama a `session.interrupt()`, suena el sonido
+  de despertar y el audio vuelve a pasar. Mientras suena un aviso de timer el micrófono pasa directo (RF-15).
+  Al usuario hablando y en la ventana de seguimiento no cambia nada.
+- **Alternativas**: subir el mínimo de voz para interrumpir a ~1–1.5 s (una línea; la tos larga o una plática de fondo
+  la seguirían cortando); híbrido wake word + voz larga (más reglas, mismo problema con las pláticas).
+- **Consecuencias**: ya no se puede interrumpir con un "no, espera" natural; hasta el experimento 02 hay que decir
+  "hey jarvis" en inglés. Menos audio al STT (ruido mientras habla). Con bocinas en lugar de AirPods, el detector oye
+  la voz de Tessia: hará falta cancelación de eco (satélites) para que el wake word se detecte encima de ella.

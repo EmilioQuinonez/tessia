@@ -155,7 +155,9 @@ para no gastar los caracteres de ElevenLabs. Se elige en el `.env` (`TTS_PROVIDE
 |---|---|---|
 | RF-01 | 20 preguntas generales con palabras propias; ≥ 18 con sentido | Manual |
 | RF-02 | Las mismas 20 respuestas: ≥ 18 con ≤ 2 oraciones, sin listas ni símbolos de formato | LLM / Manual |
-| RF-03 | Hablar durante 5 respuestas; Tessia se calla en ≤ 1 s | Manual |
+| RF-03 | Decir el wake word durante 5 respuestas; Tessia se calla en ≤ 1 s | Manual |
+|  | Toser, estornudar y hablar sin el wake word durante 5 respuestas: ninguna se corta | Manual |
+|  | Mientras piensa o habla, el filtro solo deja pasar silencio (salvo un aviso de timer) y el wake word la interrumpe | Auto |
 | RF-04 | Filtro: transcripciones vacías, de una sílaba o alucinaciones típicas de Whisper ("Gracias por ver el video") se descartan | Auto |
 |  | 10 frases dichas muy bajo: ninguna ejecuta una acción | Manual |
 | RF-05 | Emilio revisa el tono de 20 respuestas | Manual |
@@ -258,3 +260,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-12 | Verificación de RF-40 (despedida) en §6. |
 | 2026-12-12 | Verificación de RF-41 (bienvenida) en §6. |
 | 2026-12-14 | Métricas (§7): `stt_ms` se divide en `transcript_ms` (incluye el silencio del VAD) y `stt_request_ms` (solo el STT); nuevo `llm_empty_replies`; los valores inválidos de LiveKit se guardan como nulos. |
+| 2026-12-14 | Verificación de RF-03 en §6: interrumpir con el wake word y que los ruidos no corten la respuesta. |
