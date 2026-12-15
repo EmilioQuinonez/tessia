@@ -415,3 +415,44 @@ async def test_short_farewell_while_alarm_rings_goes_to_the_llm(mono: FakeClock,
     await tessia.on_user_turn_completed(llm.ChatContext(), llm.ChatMessage(role="user", content=["Ya, nada."]))
 
     assert goodbyes == []
+
+
+def text_chunk(text: str) -> llm.ChatChunk:
+    return llm.ChatChunk(id="1", delta=llm.ChoiceDelta(role="assistant", content=text))
+
+
+async def collect(chunks) -> list:
+    async def gen():
+        for c in chunks:
+            yield c
+
+    return [c async for c in agent_module.fallback_if_empty(gen(), "respaldo")]
+
+
+async def test_empty_llm_reply_gets_a_fallback():
+    """Si el thinking se acaba max_tokens y no hay texto, Tessia no se queda callada."""
+    out = await collect([llm.ChatChunk(id="1", delta=None)])
+
+    assert out[-1] == "respaldo"
+
+
+async def test_reply_with_text_is_left_alone():
+    out = await collect([text_chunk("Claro."), text_chunk(" Son las tres.")])
+
+    assert "respaldo" not in out and len(out) == 2
+
+
+async def test_reply_with_only_a_tool_call_is_left_alone():
+    call = llm.FunctionToolCall(name="end_conversation", arguments="{}", call_id="c1")
+    out = await collect([llm.ChatChunk(id="1", delta=llm.ChoiceDelta(role="assistant", tool_calls=[call]))])
+
+    assert "respaldo" not in out
+
+
+def test_no_fallback_right_after_a_tool_output():
+    ctx = llm.ChatContext()
+    ctx.add_message(role="user", content="ya")
+    assert not agent_module._after_tool_output(ctx)
+
+    ctx.insert(llm.FunctionCallOutput(call_id="c1", name="stop_alarm", output="", is_error=False))
+    assert agent_module._after_tool_output(ctx)

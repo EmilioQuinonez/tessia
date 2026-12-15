@@ -13,6 +13,10 @@ Avisos de timers (RF-15):
 Bienvenida (RF-41): si la frase completa es solo un saludo («hola», «oye, Tessia»), `on_greeting` pone una
 bienvenida grabada y el turno se corta con `StopResponse`: Haiku no responde.
 
+Respuesta vacía: si Haiku no genera ni texto ni herramientas (p. ej. el thinking se acabó `max_tokens`),
+Tessia dice «Perdón, me perdí. ¿Me lo repites?» en lugar de quedarse callada. No aplica después de una
+herramienta, donde no decir nada puede ser correcto.
+
 Despedida (RF-40): «nada», «ya nada» o «eso es todo» solos se detectan sin LLM, como los saludos.
 Con frases más largas decide Haiku: `end_conversation` no regresa nada, así que Haiku no genera otra respuesta;
 la despedida grabada y el volver a dormir los hace quien pasa `on_goodbye` (el WakeController).
@@ -23,9 +27,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncIterable, AsyncIterator, Callable
 
-from livekit.agents import Agent, StopResponse, function_tool, llm
+from livekit.agents import Agent, ModelSettings, StopResponse, function_tool, llm
 from livekit.agents.voice import SpeechHandle
 from livekit.agents.voice.events import AgentStateChangedEvent
 
@@ -53,6 +57,29 @@ ALARM_NOTE = (
     "Si pregunta o pide otra cosa, respóndele normal y no menciones el aviso: "
     "se lo recordarás automáticamente al terminar."
 )
+
+
+EMPTY_REPLY_FALLBACK = "Perdón, me perdí. ¿Me lo repites?"
+
+
+async def fallback_if_empty(
+    chunks: AsyncIterable[llm.ChatChunk | str], fallback: str
+) -> AsyncIterator[llm.ChatChunk | str]:
+    """Pasa la respuesta del LLM tal cual; si terminó sin texto ni herramientas, agrega `fallback`."""
+    produced = False
+    async for chunk in chunks:
+        if isinstance(chunk, str):
+            produced = produced or bool(chunk.strip())
+        elif chunk.delta is not None:
+            produced = produced or bool((chunk.delta.content or "").strip()) or bool(chunk.delta.tool_calls)
+        yield chunk
+    if not produced:
+        logger.warning("El LLM no generó texto ni herramientas: respuesta de respaldo")
+        yield fallback
+
+
+def _after_tool_output(chat_ctx: llm.ChatContext) -> bool:
+    return bool(chat_ctx.items) and chat_ctx.items[-1].type == "function_call_output"
 
 
 class Tessia(Agent):
@@ -112,6 +139,12 @@ class Tessia(Agent):
         if self._alarms.ringing:
             turn_ctx.add_message(role="system", content=ALARM_NOTE.format(timers=self._alarms.describe_ringing()))
             self._reminder_pending = True
+
+    def llm_node(self, chat_ctx: llm.ChatContext, tools: list[llm.Tool], model_settings: ModelSettings):
+        stream = Agent.default.llm_node(self, chat_ctx, tools, model_settings)
+        if _after_tool_output(chat_ctx):
+            return stream
+        return fallback_if_empty(stream, EMPTY_REPLY_FALLBACK)
 
     def _on_agent_state(self, ev: AgentStateChangedEvent) -> None:
         # Tessia terminó de responder: si el usuario habló durante un aviso, toca el "por cierto"
