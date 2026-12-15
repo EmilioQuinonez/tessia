@@ -159,7 +159,7 @@ para no gastar los caracteres de ElevenLabs. Se elige en el `.env` (`TTS_PROVIDE
 |  | Toser, estornudar y hablar sin el wake word durante 5 respuestas: ninguna se corta | Manual |
 |  | Mientras piensa o habla, el filtro solo deja pasar silencio (salvo un aviso de timer) y el wake word la interrumpe | Auto |
 | RF-04 | Filtro: transcripciones vacías, de una sílaba o alucinaciones típicas de Whisper ("Gracias por ver el video") se descartan | Auto |
-|  | 10 frases dichas muy bajo: ninguna ejecuta una acción | Manual |
+|  | 10 frases dichas muy bajo: ninguna ejecuta una acción distinta de la pedida | Manual |
 | RF-05 | Emilio revisa el tono de 20 respuestas | Manual |
 | RF-06 | 10 min de conversación cerca del micrófono sin wake word: Tessia no responde | Manual |
 |  | Ventana de escucha (despertar, seguimiento, aviso de timer) y filtro del wake word | Auto |
@@ -221,11 +221,12 @@ El agente escribe **una línea JSON por turno** (formato JSON Lines) usando los 
 | `llm_ttft_ms` | LLM: hasta el primer token (si hay varias llamadas, la primera que generó algo) |
 | `tts_ttfb_ms` | TTS: hasta el primer audio |
 | `total_ms` | Última palabra → empieza a sonar Tessia (la métrica de RNF-01) |
+| `wake_sound_ms` | RF-07: de la detección del wake word a que empieza el sonido de despertar (en el turno que sigue al despertar; no incluye lo que tarda openWakeWord en detectarlo) |
 | `tools` | Nombres de las herramientas usadas (sin argumentos) |
 | `tts_chars`, `llm_in_tokens`, `llm_out_tokens`, `searches` | Para el costo (RNF-13) |
 | `llm_cached_tokens` | Tokens de entrada leídos de la caché de prompts (si es 0 en turnos seguidos, la caché no está funcionando) |
 | `llm_empty_replies` | Llamadas al LLM que terminaron sin texto ni herramientas (p. ej. el thinking agotó `max_tokens`); sin contar las anticipadas canceladas |
-| `interrupted` | Si el usuario interrumpió |
+| `interrupted` | Si el usuario interrumpió (desde ADR-20, con el wake word) |
 | `stt_provider`, `tts_provider` | Proveedores usados, para no mezclar mediciones (p. ej. Kokoro en pruebas vs. ElevenLabs) |
 
 - **Valores que no son mediciones se guardan como nulos**: LiveKit recorta a 0 los retrasos de fin de turno cuando sus
@@ -263,3 +264,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-14 | Métricas (§7): `stt_ms` se divide en `transcript_ms` (incluye el silencio del VAD) y `stt_request_ms` (solo el STT); nuevo `llm_empty_replies`; los valores inválidos de LiveKit se guardan como nulos. |
 | 2026-12-14 | Verificación de RF-03 en §6: interrumpir con el wake word y que los ruidos no corten la respuesta. |
 | 2026-12-14 | Métricas (§7): nuevo `llm_cached_tokens`. |
+| 2026-12-14 | Métricas (§7): `wake_sound_ms` (RF-07) e `interrupted` marcado por el wake word. RF-04 en §6: no ejecutar acciones equivocadas. |
