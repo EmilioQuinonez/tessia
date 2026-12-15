@@ -150,6 +150,8 @@ tessia/
   ramas `main` ← `develop` ← `feature/…` / `fix/…` / `chore/…` (nombres en camelCase, ej. `feature/wakeWordTessia`).
 - **Integración siempre por Pull Request** (nunca merge directo), llenando `.github/pull_request_template.md`.
   Emilio hace el merge.
+- **Versiones** (SemVer `0.x`, convenciones §9): cada fase cerrada sube el *minor* (fase 1 = `v0.1.0`), el MVP será `v1.0.0`;
+  `main` solo recibe versiones (PR `develop` → `main`, tag y release); `CHANGELOG.md` en la raíz.
 - **Idioma del código** (decidido 2026-12-12): identificadores en inglés; comentarios, docstrings, logs y lo que dice Tessia en español.
 - **Python**: PEP 8 (`snake_case`), type hints, tests con pytest. Entornos con Python 3.11 de Homebrew.
 - **TypeScript**: `camelCase`; tablas y columnas de BD en `snake_case`.
