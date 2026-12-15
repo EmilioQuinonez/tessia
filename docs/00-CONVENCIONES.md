@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-11 |
+| Última actualización | 2026-12-14 |
 | Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [plantilla de experimento](experimentos/_plantilla.md) |
 
 Reglas para que todos los documentos de Tessia se vean y se lean igual. Son pocas a propósito:
@@ -79,6 +79,7 @@ Los experimentos agregan los campos `Rama`, `Código` y `Equipo de pruebas` (ver
 | `CLAUDE.md` | Al cerrar cada tarea grande (experimento, fase, decisión de arquitectura) |
 | Campo "Última actualización" | Cada vez que cambia el contenido del documento |
 | `06-ROADMAP.md` | Al empezar o terminar una fase |
+| `CHANGELOG.md` | En cada PR que cambie lo que Tessia hace (sección «Sin publicar»); al publicar, pasa a la versión nueva |
 
 ## 6. Experimentos
 
@@ -150,3 +151,19 @@ cómo correr cada componente y solución de problemas comunes.
 ### 06-ROADMAP
 
 Fases con objetivo, entregables, criterio de terminado y estado; enlaces a los PR y experimentos de cada fase.
+
+## 9. Versiones
+
+Se sigue [SemVer](https://semver.org/lang/es/) en la etapa `0.x`, mientras no existe el MVP:
+
+| Cuándo | Versión | Ejemplo |
+|---|---|---|
+| Se cierra una fase del roadmap | Sube el *minor* | Fase 1 → `v0.1.0`, fase 3 → `v0.2.0` |
+| Arreglos publicados entre fases | Sube el *patch* | `v0.1.1` |
+| MVP terminado (OBJ del SRS cumplidos) | `v1.0.0` | — |
+
+- **`main` solo recibe versiones**: un PR de `develop` → `main` por versión, con la plantilla. Emilio hace el merge.
+- Después del merge: tag `vX.Y.Z` sobre `main` y *release* de GitHub con las notas del `CHANGELOG.md`.
+- El [`CHANGELOG.md`](../CHANGELOG.md) se escribe para quien usa o revisa Tessia: qué puede hacer y qué cambió,
+  no la lista de commits.
+- La v1 (repo `orion`, tag `v1.0-mvp1`) es otro proyecto; esta numeración empieza de nuevo.
