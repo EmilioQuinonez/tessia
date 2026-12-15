@@ -53,6 +53,8 @@ Un solo `.env` en la raíz ([convenciones §7](00-CONVENCIONES.md#7-variables-de
 |---|---|---|---|
 | `ANTHROPIC_API_KEY` | Sí | — | Clave de la API de Anthropic |
 | `LLM_MODEL` | No | `claude-haiku-5-5` | Modelo del LLM |
+| `LLM_THINKING` | No | `adaptive` | `adaptive`: Haiku piensa cuando lo necesita · `disabled`: sin thinking (más rápido; para comparar) |
+| `LLM_CACHE` | No | `1` | `1`: caché de prompts de 5 min (menos latencia y costo) · `0`: sin caché |
 | `TTS_PROVIDER` | No | `kokoro` | `kokoro` (local, $0) o `elevenlabs` (nube, con Kokoro de respaldo) |
 | `ELEVENLABS_API_KEY` | Solo con `elevenlabs` | — | Clave de ElevenLabs |
 | `ELEVENLABS_VOICE_ID` | No | `EXAVITQu4vr4xnSDxMaL` | Voz de ElevenLabs |
@@ -128,3 +130,4 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | 2026-12-12 | Wake word, ventana de seguimiento, sonidos de estado y `tessia-setup`. |
 | 2026-12-12 | Despedidas pregrabadas en `tessia-setup` (RF-40). |
 | 2026-12-12 | Bienvenidas pregrabadas (RF-41). |
+| 2026-12-14 | Variables `LLM_THINKING` y `LLM_CACHE`. |

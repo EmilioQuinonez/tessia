@@ -302,6 +302,13 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 - **Alternativas**: modelo local de 9B como principal (la inteligencia fue un tope de la v1).
 - **Consecuencias**: costo de centavos al mes con caché del prompt; requiere internet (ver ADR-11).
   El plugin de Anthropic de LiveKit exige el SDK `anthropic` 1.x y no expone `thinking`/`effort`: se pasan con `extra_kwargs`.
+  **El thinking cuenta dentro de `max_tokens`**: con 400 a veces no quedaba espacio para el texto y Tessia no contestaba;
+  se subió a 2,048 (solo se pagan los tokens usados) y, si aun así no hay texto, Tessia pide que le repitan.
+  Caché de prompts activada (5 min; `LLM_CACHE=0` la apaga): escribir cuesta 1.25× la entrada y leer 0.1×,
+  así que con dos turnos seguidos ya es más barata. La caché está aislada por workspace y expira; el texto se envía igual.
+  `LLM_THINKING=disabled` apaga el thinking (Haiku 5.5 lo acepta con effort `low`) para comparar latencia contra calidad (2026-12-14).
+  Medido: sin thinking el TTFT baja ~0.3 s, pero Emilio prefirió las respuestas con thinking; la caché no cambió la latencia.
+  El prompt dice que Tessia es asistente **personal** y responde cualquier tema: con "asistente de una casa" rechazaba preguntas generales.
 
 ### ADR-07 — Herramientas internas nativas y MCP para integraciones
 
