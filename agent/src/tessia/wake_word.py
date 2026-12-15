@@ -95,7 +95,10 @@ def silence_like(frame: rtc.AudioFrame) -> rtc.AudioFrame:
 
 
 class WakeWordGate(AudioInput):
-    """Entrada de audio que solo deja pasar el micrófono cuando Tessia está escuchando."""
+    """Entrada de audio que solo deja pasar el micrófono cuando Tessia está escuchando.
+
+    Si no lo deja pasar (dormida, o pensando o respondiendo: RF-03), lo analiza en busca del wake word.
+    """
 
     def __init__(
         self,
@@ -109,11 +112,17 @@ class WakeWordGate(AudioInput):
         self._detector = detector
         self._is_listening = is_listening
         self._on_wake = on_wake
+        self._was_listening = False
 
     async def __anext__(self) -> rtc.AudioFrame:
         frame = await super().__anext__()
         if self._is_listening():
+            self._was_listening = True
             return frame
+        if self._was_listening:
+            # Empieza a buscar el wake word de nuevo: sin audio viejo en el detector
+            self._was_listening = False
+            self._detector.reset()
         if self._detector.process(frame):
             logger.info("Wake word detectado")
             self._on_wake()

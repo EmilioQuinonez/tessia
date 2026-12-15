@@ -5,6 +5,7 @@ Flujo (CU-01):
 2. Wake word → sonido de despertar (RF-07) y, en paralelo, se revisa si hay internet (RF-27).
    Si en 1.5 s nadie habla, Tessia saluda con una frase grabada (RF-41).
 3. El usuario habla; al cerrarse su turno suena "frase enviada" (lo pone el agente) y Tessia responde.
+   Mientras piensa o responde, solo el wake word la interrumpe (RF-03, ADR-20).
 4. Ventana de seguimiento de 6 s (RF-08); si nadie habla, sonido de "deja de escuchar" y vuelve a dormir.
 5. Si el usuario se despide (RF-40), despedida grabada, sonido de "deja de escuchar" y a dormir sin esperar.
 """
@@ -105,12 +106,22 @@ class WakeController:
     # --- Eventos ---------------------------------------------------------------------
 
     def _on_wake(self) -> None:
+        if self._window.protecting_reply:
+            self._interrupt_reply()
         self._window.wake()
         self._play(WAKE_SOUND)
         self._spoke_since_wake = False
         if self._after_wake:
             self._after_wake.cancel()
         self._after_wake = asyncio.get_running_loop().create_task(self._check_internet_then_greet())
+
+    def _interrupt_reply(self) -> None:
+        """El wake word durante una respuesta: Tessia se calla y atiende lo nuevo (RF-03)."""
+        logger.info("Wake word durante la respuesta: interrumpiendo")
+        try:
+            self._session.interrupt()
+        except RuntimeError:
+            logger.warning("No se pudo interrumpir la respuesta", exc_info=True)
 
     def greet(self) -> None:
         """Bienvenida grabada (RF-41). No entra al historial: no aporta nada a la conversación."""

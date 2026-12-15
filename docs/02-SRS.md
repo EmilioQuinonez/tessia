@@ -144,7 +144,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 |---|---|---|---|---|---|
 | **RF-01** | Tessia conversa por voz en español mexicano y entiende frases naturales, sin comandos exactos. | Must | 1 | Ante 20 preguntas generales dichas con palabras propias, responde con sentido en ≥ 18. | OBJ-01, OBJ-05 |
 | **RF-02** | Las respuestas habladas son de 1–2 oraciones y empiezan con una frase corta. Si la respuesta necesita más, resume. | Must | 1 | En 20 respuestas, ≥ 18 tienen ≤ 2 oraciones; ninguna lee listas ni símbolos de formato. | OBJ-03 |
-| **RF-03** | El usuario puede interrumpir a Tessia hablando mientras ella responde. | Must | 1 | Al hablar durante una respuesta, Tessia se calla en ≤ 1 s y atiende lo nuevo. | OBJ-01 |
+| **RF-03** | El usuario interrumpe a Tessia **diciendo el wake word** mientras ella piensa o responde. Otros sonidos y voces (estornudos, tos, pláticas de fondo) no la interrumpen. Excepción: mientras suena un aviso de timer, "páralo" funciona sin wake word (RF-15). | Must | 1 | Al decir el wake word durante una respuesta, Tessia se calla en ≤ 1 s y atiende lo nuevo; toser, estornudar o hablar sin el wake word durante 5 respuestas no las corta. | OBJ-01 |
 | **RF-04** | Si no entiende (audio débil, transcripción sin sentido), pide repetir en lugar de inventar una respuesta. | Must | 1 | Con 10 frases dichas muy bajo, en ninguna ejecuta una acción; pide repetir o no responde. | OBJ-05 |
 | **RF-05** | Tessia tiene personalidad: cálida y seria, con humor y sarcasmo ocasional, sin pasarse. El trato al usuario (apodo) es configurable; por ahora sin apodo. | Should | 1 | Revisión de Emilio de 20 respuestas: el tono es el esperado. | Visión §6 |
 
@@ -343,3 +343,4 @@ Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-ve
 | 2026-12-12 | RF-40: despedida grabada y volver a dormir al despedirse (pedido de Emilio en la prueba manual). |
 | 2026-12-12 | RF-41: bienvenida grabada cuando solo dicen el wake word o solo saludan (pedido de Emilio). |
 | 2026-12-12 | RF-40: «nada» y «ya nada» cuentan como despedida y se detectan sin LLM (prueba manual de Emilio). |
+| 2026-12-14 | RF-03: solo el wake word interrumpe a Tessia mientras piensa o habla; los ruidos (un estornudo) la cortaban (prueba manual de Emilio, [ADR-20](03-ARQUITECTURA.md#adr-20--solo-el-wake-word-interrumpe)). |

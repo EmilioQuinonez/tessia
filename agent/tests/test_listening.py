@@ -128,8 +128,8 @@ def test_long_reply_after_sent_sound_keeps_listening(window: ListeningWindow, cl
     clock.t = 1.5
     window.agent_busy()  # empieza la respuesta, directo a "hablando"
 
-    clock.t = 15  # respuesta larga: sigue escuchando para poder interrumpirla
-    assert window.tick() is False and window.is_listening()
+    clock.t = 15  # respuesta larga: sigue despierta; solo el wake word la interrumpe (RF-03)
+    assert window.tick() is False and window.awake and not window.is_listening()
 
     window.agent_listening()  # ahora sí terminó
     clock.t = 20.9
@@ -149,3 +149,52 @@ def test_resumed_reply_after_false_interruption(window: ListeningWindow, clock: 
 
     clock.t = 12
     assert window.tick() is False
+
+
+def reply_to_user(window: ListeningWindow) -> None:
+    window.wake()
+    window.user_started_speaking()
+    window.user_stopped_speaking()
+    window.agent_busy()  # pensando y luego respondiendo
+
+
+def test_reply_blocks_audio_so_noise_does_not_interrupt(window: ListeningWindow):
+    """RF-03: mientras responde al usuario, solo el detector del wake word oye el micrófono."""
+    reply_to_user(window)
+
+    assert window.protecting_reply
+    assert not window.is_listening()
+    assert window.awake  # sigue despierta: no es dormir
+
+
+def test_audio_passes_again_after_the_reply(window: ListeningWindow):
+    reply_to_user(window)
+    window.agent_listening()
+
+    assert window.is_listening()  # ventana de seguimiento sin wake word
+
+
+def test_wake_word_during_reply_lets_audio_through(window: ListeningWindow):
+    """Al interrumpir con el wake word, el audio pasa aunque LiveKit no haya avisado que Tessia se calló."""
+    reply_to_user(window)
+
+    window.wake()
+
+    assert not window.protecting_reply
+    assert window.is_listening()
+
+
+def test_sounds_before_the_user_talks_do_not_block(window: ListeningWindow):
+    """El sonido de despertar o la bienvenida no deben tragarse el «¿qué hora es?» dicho de corrido."""
+    window.wake()
+    window.agent_busy()
+
+    assert window.is_listening()
+
+
+def test_alarm_lets_audio_through_even_while_replying(window: ListeningWindow, ringing: list[bool]):
+    """RF-15: «páralo» sin wake word mientras suena el aviso."""
+    reply_to_user(window)
+    ringing[0] = True
+
+    assert window.is_listening()

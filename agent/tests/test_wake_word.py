@@ -144,3 +144,21 @@ def test_real_model_ignores_silence():
     detections = [detector.process(rtc.AudioFrame.create(16_000, 1, 1280)) for _ in range(25)]
 
     assert not any(detections)
+
+
+async def test_gate_resets_detector_when_it_stops_passing_audio():
+    """RF-03: al empezar a responder Tessia, el detector arranca sin audio viejo."""
+    model = FakeModel()
+    listening = iter([True, True, False, False])
+    gate = WakeWordGate(
+        source=FakeSource([voice_frame(sample_rate=16_000, ms=80) for _ in range(4)]),
+        detector=WakeWordDetector(model),
+        is_listening=lambda: next(listening),
+        on_wake=lambda: None,
+    )
+
+    out = [f async for f in gate]
+
+    assert model.resets == 1
+    assert len(model.chunks) == 2
+    assert [is_silent(f) for f in out] == [False, False, True, True]

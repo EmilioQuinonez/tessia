@@ -99,7 +99,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
 - **Visión** en `docs/01-VISION.md` y **SRS** en `docs/02-SRS.md` (borradores, 2026-12-12): MVP para el **2027-01-31**
   (fase 1 el 2026-12-31), ≥ 10 h/semana; satélites opcionales; búsqueda con Tavily (ADR-16), clima con Open-Meteo (ADR-17);
   la música se pausa al despertar y se reanuda al terminar (RF-39).
-- **Arquitectura v2** en `docs/03-ARQUITECTURA.md` (borrador, 19 ADR). Decisiones clave del 2026-12-11:
+- **Arquitectura v2** en `docs/03-ARQUITECTURA.md` (borrador, 20 ADR). Decisiones clave del 2026-12-11:
   - **Sin compra de hardware por ahora**: se desarrolla en la MacBook; el servidor 24/7 se pospone (AWS Free plan solo temporal).
   - **Docker solo para infraestructura** (LiveKit server, Postgres) cuando haga falta; el agente corre nativo en la Mac.
   - **Primer cliente: consola**; el cliente web después.
@@ -115,6 +115,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   generados con numpy; frases grabadas con ElevenLabs en `tessia-setup` (aviso sin internet, despedidas RF-40 y
   bienvenidas RF-41), fuera de git por licencia (ADR-19). Saludos solos y "nada"/"ya nada" se contestan sin LLM.
   Wake word temporal "hey jarvis": solo se activa pronunciado en inglés.
+  **Solo el wake word interrumpe** a Tessia mientras piensa o habla (RF-03, ADR-20, 2026-12-14): los ruidos ya no la cortan.
   **Pendiente de la fase 1**: mediciones formales de RF-03, RF-04, RF-06 y RF-07 (ver roadmap).
 - **Siguientes pasos** (en orden):
   1. Mediciones formales pendientes de la fase 1 y revisar las respuestas vacías del LLM (thinking que agota `max_tokens`).
