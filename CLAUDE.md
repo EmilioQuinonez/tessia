@@ -119,7 +119,9 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   **Mediciones formales de la fase 1 hechas** (2026-12-14): RF-03, RF-04, RF-06 y RF-07 cumplen; fase 1 cerrada sin pendientes.
   El TTFT de Haiku (~1.5 s con thinking) se midió: se queda thinking adaptativo + caché. La latencia del STT no tenía regresión.
 - **Siguientes pasos** (en orden):
-  1. Documento del experimento 02 (wake word "Tessia", primero el plan); puede ir en paralelo a la fase 3.
+  1. Experimento 02 (wake word "Tessia"): **plan escrito** en `docs/experimentos/02-wake-word-tessia.md` (2026-12-14);
+     se entrenan "Tessia" y "Oye Tessia" en la Mac con Piper + Kokoro, se mide solo con la voz de Emilio (AirPods Max),
+     con frases trampa y 10 h de audio público. Sigue el código en `experiments/wakeword/`; puede ir en paralelo a la fase 3.
   2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.

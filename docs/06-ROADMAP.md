@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-12 |
+| Última actualización | 2026-12-14 |
 | Relacionados | [Visión](01-VISION.md) · [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Plan de calidad](04-PLAN-CALIDAD.md) |
 
 Fases de Tessia v2: qué entrega cada una, cuándo se considera terminada y en qué estado va.
@@ -73,7 +73,7 @@ gantt
 | Campo | Contenido |
 |---|---|
 | Objetivo | [OBJ-02](02-SRS.md#2-objetivos-smart) / RNF-03: ≥ 90 % de detección y ≤ 1 falso despertar por cada 10 h |
-| Entregables | `docs/experimentos/02-wake-word-tessia.md` (primero el plan) · modelo de openWakeWord entrenado con muestras sintéticas en español |
+| Entregables | [`docs/experimentos/02-wake-word-tessia.md`](experimentos/02-wake-word-tessia.md) (plan escrito el 2026-12-14) · modelos de openWakeWord "Tessia" y "Oye Tessia" (respaldo) entrenados con muestras sintéticas de Piper y Kokoro |
 | Terminado cuando | Cumple las métricas, o se documenta por qué no y qué sigue. Si cumple, sustituye al preentrenado en el agente |
 
 ### Fase 2 — Satélite *(opcional, fuera del MVP)*
@@ -128,3 +128,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-12 | Fase 1 completada (PR #9–#11), con mediciones formales pendientes; RF-40 y RF-41 agregados en las pruebas manuales. |
 | 2026-12-14 | Mediciones formales de la fase 1 (RF-03, RF-04, RF-06, RF-07): fase 1 cerrada sin pendientes. |
 | 2026-12-14 | Latencia del STT revisada (no hay regresión); hallazgo de respuestas vacías del LLM. |
+| 2026-12-14 | Plan del experimento 02: se entrenan "Tessia" y "Oye Tessia"; detección medida solo con la voz de Emilio. |
