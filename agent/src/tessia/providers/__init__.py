@@ -27,7 +27,12 @@ def build_stt() -> stt.STT:
 
 
 def build_llm(settings: Settings) -> llm.LLM:
-    return HaikuLLM(model=settings.llm_model, api_key=settings.anthropic_api_key)
+    return HaikuLLM(
+        model=settings.llm_model,
+        api_key=settings.anthropic_api_key,
+        thinking=settings.llm_thinking,
+        cache=settings.llm_cache,
+    )
 
 
 def build_tts(settings: Settings) -> tts.TTS:
