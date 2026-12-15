@@ -28,9 +28,13 @@ class FakeSession:
         self.played: list = []
         self.said: list[str] = []
         self.handlers: dict[str, object] = {}
+        self.interrupts = 0
 
     def on(self, event, handler):
         self.handlers[event] = handler
+
+    def interrupt(self, *, force=False):
+        self.interrupts += 1
 
     def say(self, text, *, audio=None, add_to_chat_ctx=True):
         if audio is not None:
@@ -230,3 +234,31 @@ async def test_no_greeting_without_internet(tmp_path: Path, played_frames, quick
     await asyncio.sleep(0.08)
 
     assert session.said == [OFFLINE_TEXT]
+
+
+async def test_wake_word_during_reply_interrupts_it(tmp_path: Path, played_frames):
+    """RF-03: el wake word mientras Tessia responde la calla y vuelve a escuchar."""
+    controller, session = make(tmp_path)
+    controller.attach()
+    controller._on_wake()
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="speaking", new_state="listening"))
+    session.handlers["agent_state_changed"](SimpleNamespace(old_state="thinking", new_state="speaking"))
+    assert not controller.window.is_listening()
+
+    controller._on_wake()
+    await asyncio.sleep(0.05)
+
+    assert session.interrupts == 1
+    assert session.played == [WAKE_SOUND, WAKE_SOUND]
+    assert controller.window.is_listening()
+    await controller.aclose()
+
+
+async def test_wake_word_while_asleep_does_not_interrupt(tmp_path: Path, played_frames):
+    controller, session = make(tmp_path)
+
+    controller._on_wake()
+    await asyncio.sleep(0.05)
+
+    assert session.interrupts == 0

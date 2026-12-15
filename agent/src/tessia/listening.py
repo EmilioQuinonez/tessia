@@ -7,6 +7,11 @@ Despierta, Tessia sigue escuchando mientras:
 - no han pasado `window_s` segundos desde lo último que pasó (wake word, fin de la frase del usuario
   o fin de la respuesta): es la ventana de seguimiento, para preguntar algo más sin repetir el wake word;
 - suena un aviso de timer: así "páralo" funciona sin decir el wake word.
+
+Mientras Tessia piensa o responde a algo que dijo el usuario, el audio **no** pasa a LiveKit: solo el wake word
+la interrumpe (RF-03, ADR-20), para que un estornudo o una plática de fondo no corten la respuesta.
+Los sonidos y saludos antes de que el usuario hable (sonido de despertar, bienvenida) sí dejan pasar el audio,
+para no perder el «¿qué hora es?» que se dice de corrido con el wake word.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ class ListeningWindow:
         self._deadline: float | None = None
         self._user_speaking = False
         self._replying = False
+        self._user_spoke = False
         self._was_ringing = False
 
     @property
@@ -38,13 +44,20 @@ class ListeningWindow:
         return self._awake
 
     @property
+    def protecting_reply(self) -> bool:
+        """Tessia piensa o responde al usuario: solo el wake word la interrumpe (RF-03)."""
+        return self._awake and self._replying and self._user_spoke
+
+    @property
     def idle(self) -> bool:
         """Despierta y sin que nadie hable: ni el usuario ni Tessia."""
         return self._awake and not self._user_speaking and not self._replying
 
     def is_listening(self) -> bool:
-        """¿Se deja pasar el audio a LiveKit? Si no, se descarta en el dispositivo (RF-09)."""
-        return self._awake or self._alarm_ringing()
+        """¿Se deja pasar el audio a LiveKit? Si no, solo lo oye el detector del wake word (RF-03, RF-09)."""
+        if self._alarm_ringing():
+            return True  # «páralo» sin wake word (RF-15)
+        return self._awake and not self.protecting_reply
 
     def _extend(self) -> None:
         self._deadline = self._clock() + self._window_s
@@ -52,8 +65,13 @@ class ListeningWindow:
     # --- Eventos ---------------------------------------------------------------------
 
     def wake(self) -> None:
-        """Se oyó el wake word: hay `window_s` segundos para empezar a hablar."""
+        """Se oyó el wake word: hay `window_s` segundos para empezar a hablar.
+
+        También al interrumpir una respuesta: el audio vuelve a pasar aunque LiveKit todavía no avise
+        que Tessia dejó de hablar.
+        """
         self._awake = True
+        self._user_spoke = False
         self._extend()
 
     def sleep(self) -> None:
@@ -62,10 +80,12 @@ class ListeningWindow:
         self._deadline = None
         self._user_speaking = False
         self._replying = False
+        self._user_spoke = False
 
     def user_started_speaking(self) -> None:
         if self._awake:
             self._user_speaking = True
+            self._user_spoke = True
 
     def user_stopped_speaking(self) -> None:
         self._user_speaking = False
