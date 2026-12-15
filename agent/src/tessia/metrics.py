@@ -46,13 +46,19 @@ def _append_line(directory: Path, day: date, record: dict[str, Any]) -> None:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def _positive_ms(seconds: float) -> int | None:
+    """Segundos a milisegundos; 0 o menos no es una medición real (LiveKit recorta a 0 los retrasos inválidos)."""
+    return round(seconds * 1000) if seconds > 0 else None
+
+
 @dataclass
 class TurnMetrics:
     ts: str
     stt_provider: str
     tts_provider: str
     eou_ms: int | None = None
-    stt_ms: int | None = None
+    transcript_ms: int | None = None
+    stt_request_ms: int | None = None
     llm_ttft_ms: int | None = None
     tts_ttfb_ms: int | None = None
     total_ms: int | None = None
@@ -60,6 +66,7 @@ class TurnMetrics:
     tts_chars: int = 0
     llm_in_tokens: int = 0
     llm_out_tokens: int = 0
+    llm_empty_replies: int = 0
     searches: int = 0
     interrupted: bool = False
 
@@ -73,6 +80,14 @@ class MetricsRecorder:
 
     Lo que Tessia dice por su cuenta con `session.say` (avisos de timers) no es la respuesta al turno:
     no cuenta para `total_ms` ni `tts_ttfb_ms`, ni marca interrupciones. Sus caracteres sí cuentan para el costo.
+
+    Tiempos del STT (no confundirlos; ver plan de calidad §7):
+    - `transcript_ms`: última palabra → texto final. **Incluye el silencio del VAD** (~0.55 s), como lo reporta LiveKit.
+    - `stt_request_ms`: solo la llamada al motor de STT (en mlx-whisper, la inferencia).
+
+    LiveKit recorta a 0 los retrasos de fin de turno cuando sus anclas de tiempo quedan desordenadas, y reporta
+    `ttft` = -1 cuando el LLM no generó ni texto ni herramientas. Esos valores no son mediciones: se guardan como
+    nulos, y las respuestas sin texto se cuentan en `llm_empty_replies`.
     """
 
     def __init__(
@@ -143,16 +158,22 @@ class MetricsRecorder:
             self._turn.tools.append(name)
 
     def add(self, metric: Any) -> None:
-        """Agrega una métrica de LiveKit (`EOUMetrics`, `LLMMetrics`, `TTSMetrics`); las demás se ignoran."""
+        """Agrega una métrica de LiveKit (`EOUMetrics`, `STTMetrics`, `LLMMetrics` o `TTSMetrics`); ignora las demás."""
         turn = self._turn
         if turn is None:
             return
         kind = getattr(metric, "type", None)
         if kind == "eou_metrics":
-            turn.eou_ms = round(metric.end_of_utterance_delay * 1000)
-            turn.stt_ms = round(metric.transcription_delay * 1000)
+            turn.eou_ms = _positive_ms(metric.end_of_utterance_delay)
+            turn.transcript_ms = _positive_ms(metric.transcription_delay)
+        elif kind == "stt_metrics":
+            if not metric.streamed and metric.duration > 0:  # con varios segmentos de voz, cuenta el último
+                turn.stt_request_ms = round(metric.duration * 1000)
         elif kind == "llm_metrics":
-            if turn.llm_ttft_ms is None:  # con herramientas hay varias llamadas; cuenta la primera
+            if metric.ttft < 0:  # respuesta sin texto ni herramientas (p. ej. el thinking agotó max_tokens)
+                if not getattr(metric, "cancelled", False):
+                    turn.llm_empty_replies += 1
+            elif turn.llm_ttft_ms is None:  # con herramientas hay varias llamadas; cuenta la primera
                 turn.llm_ttft_ms = round(metric.ttft * 1000)
             turn.llm_in_tokens += metric.prompt_tokens
             turn.llm_out_tokens += metric.completion_tokens
