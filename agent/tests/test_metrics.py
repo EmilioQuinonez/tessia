@@ -35,8 +35,14 @@ def eou(delay: float, stt: float):
     return SimpleNamespace(type="eou_metrics", end_of_utterance_delay=delay, transcription_delay=stt)
 
 
-def llm(ttft: float, tokens_in: int, tokens_out: int):
-    return SimpleNamespace(type="llm_metrics", ttft=ttft, prompt_tokens=tokens_in, completion_tokens=tokens_out)
+def stt_request(duration: float, streamed: bool = False):
+    return SimpleNamespace(type="stt_metrics", duration=duration, streamed=streamed)
+
+
+def llm(ttft: float, tokens_in: int, tokens_out: int, cancelled: bool = False):
+    return SimpleNamespace(
+        type="llm_metrics", ttft=ttft, prompt_tokens=tokens_in, completion_tokens=tokens_out, cancelled=cancelled
+    )
 
 
 def tts(ttfb: float, chars: int, speech_id: str | None = None):
@@ -48,6 +54,7 @@ def test_records_a_full_turn(tmp_path: Path):
     rec = make_recorder(tmp_path, clock)
 
     rec.user_stopped_speaking()
+    rec.add(stt_request(0.45))
     rec.add(eou(0.7, 0.6))
     rec.add(llm(0.5, 1200, 30))
     rec.add(llm(0.4, 1300, 20))  # segunda llamada (después de una herramienta)
@@ -61,7 +68,8 @@ def test_records_a_full_turn(tmp_path: Path):
     [line] = read_lines(tmp_path / "2026-12-12.jsonl")
     assert line["total_ms"] == 2050  # 1.5 s + 0.55 s de silencio del VAD
     assert line["eou_ms"] == 700
-    assert line["stt_ms"] == 600
+    assert line["transcript_ms"] == 600  # incluye el silencio del VAD
+    assert line["stt_request_ms"] == 450  # solo la llamada al STT
     assert line["llm_ttft_ms"] == 500  # solo la primera llamada
     assert line["llm_in_tokens"] == 2500
     assert line["llm_out_tokens"] == 50
@@ -170,3 +178,41 @@ def test_alarm_speech_is_not_the_turn_reply(tmp_path: Path):
     assert line["tts_ttfb_ms"] == 400
     assert line["tts_chars"] == 50  # los caracteres del aviso sí cuentan para el costo
     assert line["interrupted"] is False
+
+
+def test_clamped_zero_delays_are_not_measurements(tmp_path: Path):
+    """LiveKit recorta a 0 cuando sus anclas están desordenadas: se guarda nulo, no 0 ms."""
+    rec = make_recorder(tmp_path, FakeClock())
+    rec.user_stopped_speaking()
+    rec.add(eou(0.0, 0.0))
+    rec.flush()
+
+    [line] = read_lines(tmp_path / "2026-12-12.jsonl")
+    assert line["eou_ms"] is None
+    assert line["transcript_ms"] is None
+
+
+def test_llm_reply_without_text_is_counted_not_timed(tmp_path: Path):
+    """`ttft` = -1 (p. ej. el thinking agotó `max_tokens`) no es una latencia; se cuenta como respuesta vacía."""
+    rec = make_recorder(tmp_path, FakeClock())
+    rec.user_stopped_speaking()
+    rec.add(llm(-1.0, 1500, 400))
+    rec.add(llm(-1.0, 1500, 20, cancelled=True))  # generación anticipada cancelada: no cuenta como vacía
+    rec.add(llm(0.6, 1500, 30))
+    rec.flush()
+
+    [line] = read_lines(tmp_path / "2026-12-12.jsonl")
+    assert line["llm_ttft_ms"] == 600
+    assert line["llm_empty_replies"] == 1
+    assert line["llm_out_tokens"] == 450  # los tokens sí cuentan para el costo
+
+
+def test_streaming_stt_request_is_ignored(tmp_path: Path):
+    """En un STT en streaming `duration` es 0 y no dice nada de la latencia."""
+    rec = make_recorder(tmp_path, FakeClock())
+    rec.user_stopped_speaking()
+    rec.add(stt_request(0.0, streamed=True))
+    rec.flush()
+
+    [line] = read_lines(tmp_path / "2026-12-12.jsonl")
+    assert line["stt_request_ms"] is None

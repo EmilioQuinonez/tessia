@@ -214,15 +214,21 @@ El agente escribe **una línea JSON por turno** (formato JSON Lines) usando los 
 |---|---|
 | `ts` | Fecha y hora del turno |
 | `eou_ms` | Fin de turno: última palabra → el agente decide que terminaste |
-| `stt_ms` | Duración de la transcripción |
-| `llm_ttft_ms` | LLM: hasta el primer token |
+| `transcript_ms` | Última palabra → texto final. **Incluye el silencio del VAD** (~0.55 s); no es lo que tarda el STT |
+| `stt_request_ms` | Lo que tarda solo la llamada al STT (en mlx-whisper, la inferencia); comparable con la etapa A del experimento 01 |
+| `llm_ttft_ms` | LLM: hasta el primer token (si hay varias llamadas, la primera que generó algo) |
 | `tts_ttfb_ms` | TTS: hasta el primer audio |
 | `total_ms` | Última palabra → empieza a sonar Tessia (la métrica de RNF-01) |
 | `tools` | Nombres de las herramientas usadas (sin argumentos) |
 | `tts_chars`, `llm_in_tokens`, `llm_out_tokens`, `searches` | Para el costo (RNF-13) |
+| `llm_empty_replies` | Llamadas al LLM que terminaron sin texto ni herramientas (p. ej. el thinking agotó `max_tokens`); sin contar las anticipadas canceladas |
 | `interrupted` | Si el usuario interrumpió |
 | `stt_provider`, `tts_provider` | Proveedores usados, para no mezclar mediciones (p. ej. Kokoro en pruebas vs. ElevenLabs) |
 
+- **Valores que no son mediciones se guardan como nulos**: LiveKit recorta a 0 los retrasos de fin de turno cuando sus
+  anclas de tiempo quedan desordenadas, y reporta `ttft` = -1 cuando el LLM no generó nada.
+- **Turnos sin `eou_ms`**: el VAD detectó el fin del habla, pero LiveKit no cerró el turno (p. ej. el detector de turnos
+  esperó a que siguieras hablando, o el audio se descartó por bajo). Hipótesis sin confirmar; no cuentan para RNF-01.
 - **Sin texto de la conversación** en estas métricas (RI-07). Las transcripciones solo van al log de desarrollo (RI-02).
 - **Dónde**: `data/metrics/AAAA-MM-DD.jsonl` en la Mac (`/data/` ya está en `.gitignore`).
 - **Retención propuesta**: métricas sin texto, **90 días** (alcanza para OBJ-07, que mide 4 semanas, y para comparar fases);
@@ -251,3 +257,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-12 | Los tests pasan de cada `git push` a GitHub Actions en cada PR, en macOS (§4). |
 | 2026-12-12 | Verificación de RF-40 (despedida) en §6. |
 | 2026-12-12 | Verificación de RF-41 (bienvenida) en §6. |
+| 2026-12-14 | Métricas (§7): `stt_ms` se divide en `transcript_ms` (incluye el silencio del VAD) y `stt_request_ms` (solo el STT); nuevo `llm_empty_replies`; los valores inválidos de LiveKit se guardan como nulos. |
