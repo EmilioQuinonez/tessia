@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | 📝 Planeado |
+| Estado | 🔬 En curso (rondas 1 y 2 hechas; ninguna cumple) |
 | Rama | `feature/wakeWordTessia` (el plan va en `docs/experimento02WakeWord`) |
 | Código | `experiments/wakeword/` |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — micrófono: AirPods Max |
@@ -185,7 +185,119 @@ se guardan en `salidas/`, fuera de git.
 
 ## 11. Resultados
 
-*Pendiente.*
+### 11.1 Entorno (2026-12-14)
+
+- venv con Python 3.11: openWakeWord 0.6.0, Kokoro 0.9.4, Piper 1.9.1, torch 2.15 (MPS disponible).
+- El extra `full` de openWakeWord fija TensorFlow 2.8 y ONNX 1.14, que no existen para Python 3.11 en ARM.
+  No hacen falta: el script de entrenamiento exporta a ONNX con `torch.onnx`, y TFLite no se usa.
+  Se instalan a mano solo las dependencias de entrenamiento (`requirements.txt`).
+- `acoustics` usa `scipy.special.sph_harm`, que ya no existe en SciPy reciente → se fija `scipy<1.15`.
+- Datos descargados en `salidas/datos/`: negativos precalculados ACAV100M (**17.3 GB**, ~2,000 h),
+  conjunto de validación (0.18 GB) y respuestas al impulso del MIT.
+
+### 11.2 Prueba de pronunciación (2026-12-14)
+
+`pronunciation_test.py`: 84 muestras (14 voces × 3 grafías × "sola"/"Oye, …") en ~30 s; Emilio las escuchó.
+Piper (espeak) transcribe "Tessia" con s doble (`tˈessja`) y "Tesia"/"Tésia" igual (`tˈesja`).
+
+| Voz | Resultado |
+|---|---|
+| Piper `es_ES-mls_10246`, `es_ES-mls_9972` | ❌ Mal en las 3 grafías → **descartadas** |
+| Piper `es_AR-daniela` | ❌ Mal con "Tessia" (s doble); bien con "Tesia" y "Tésia" → se usa sin "Tessia" |
+| Piper `es_MX-claude`, `es_MX-ald`, `es_ES-carlfm`, `es_ES-davefx`, `es_ES-sharvard` (2 hablantes) | ✅ Bien en las 3 grafías |
+| Kokoro `ef_dora`, `em_alex`, `em_santa` y mezclas | ✅ Bien en las 3 grafías |
+
+Quedan **7 hablantes de Piper** y Kokoro con **mezclas al azar** de sus 3 voces (pesos de una distribución de Dirichlet),
+para tener muchas voces intermedias.
+
+Emilio escuchó además 40 muestras con velocidad, entonación y mezclas de Kokoro al azar: **todas bien**.
+
+### 11.3 Datos y entrenamiento (2026-12-14 y 2026-12-15)
+
+| Pieza | Resultado |
+|---|---|
+| Muestras sintéticas (`generate_clips.py`, 8 procesos) | 18,000 en ~40 min: "Tessia", "Oye Tessia" y negativas, 5,000 + 1,000 cada una (~9 por segundo) |
+| Ruido de fondo (`prepare_background.py`) | AudioSet partes 00 y 01: 1,000 clips, **2.76 h**, 306 MB |
+| Aumento de datos y features | ~2 min por modelo |
+| Entrenamiento (50,000 pasos, CPU) | ~4–4.5 min por modelo. **Mucho más rápido de lo estimado** (se calculaban 30–60 min) |
+| Modelo resultante | 205 KB en ONNX |
+
+Revisión rápida de "Tessia" con 300 muestras sintéticas de prueba (sin aumento): detecta el 95.7 % y se activa
+con el 1.3 % de las negativas (umbral 0.5). Es una cota optimista: son voces parecidas a las del entrenamiento.
+
+### 11.4 Ronda 1: grabaciones de Emilio (2026-12-15)
+
+`record.py` con los AirPods Max: 60 tomas por modelo y las 50 frases trampa. La música sonó en una bocina.
+Umbral 0.5:
+
+| Modelo | Sola | En petición | Con música | Frases trampa |
+|---|---|---|---|---|
+| "Tessia" | 45 % | 60 % | 60 % | 0 de 50 |
+| "Oye Tessia" | 75 % | 80 % | 65 % | 0 de 50 |
+| "hey jarvis" (referencia) | — | — | — | 1 de 50 (la #44, "Hey Jarvis, prende la luz") |
+
+Observaciones:
+
+- Los puntajes son **de todo o nada** (~0.95 o ~0.01): los fallos no están cerca del umbral y moverlo no ayuda.
+- **En voz baja, "Tessia" falla siempre** (0.00–0.01 en las 4 tomas): ninguna voz sintética susurra.
+- "Oye Tessia" es claramente más robusto que "Tessia" sola, como decía la hipótesis.
+
+### 11.5 Falsos despertares en audio largo (2026-12-15)
+
+`prepare_eval_audio.py`. **Desviación del plan (§4.3)**: no se usaron podcasts ni TV mexicana (habría que descargarlos
+de YouTube). En su lugar, 12.77 h de fuentes públicas: MLS español `9_hours` (audiolibros, 9.18 h), FLEURS `es_419`
+de prueba (español latinoamericano leído, 3.17 h) y clips de música de la parte 05 de AudioSet (0.43 h, distinta de
+las de entrenamiento). Las tres con CC BY 4.0 (consultado 2026-12-15). Es habla leída: probablemente **subestima**
+lo que pasa en una casa.
+
+| Modelo | Umbral 0.5 | Umbral 0.7 | Umbral 0.9 |
+|---|---|---|---|
+| "Tessia" | 15.7 por 10 h | 11.7 | 5.5 |
+| "Oye Tessia" | 7.8 | 3.9 | 2.3 |
+| "hey jarvis" | 0.0 | — | — |
+
+Casi todos los despertares vinieron de MLS. Costo en el detector: ~1.8–2.1 ms por pedazo de 80 ms, igual que "hey jarvis".
+
+### 11.6 Prueba en vivo en el agente (2026-12-15)
+
+"Oye Tessia" se probó en `tessia console` cambiando temporalmente `WAKE_WORD_MODEL` (sin commit). Con frases sugeridas
+por Claude que no se usaron para entrenar, **despertó con "oye, te decía", "oye, Tesla" y "oye, te sirvo"**.
+La familia "oye, te…" es muy común en el español de México, y "te decía" ya era un falso positivo de la v1.
+
+### 11.7 Ronda 2: negativas "oye, te…" (2026-12-15)
+
+Se agregaron 40 frases de la familia "oye, te…" a las negativas (3,000 + 600 muestras). No se incluyeron las 3 frases
+de la prueba en vivo, ni las del anexo A, para poder volver a probarlas sin trampa. Mismas positivas y configuración
+(`oye_tessia_r2.yml`).
+
+| Modelo | Sola | Petición | Música | Trampa | Falsos por 10 h (0.5) | (0.8) |
+|---|---|---|---|---|---|---|
+| "Oye Tessia" r1 | 75 % | 80 % | 65 % | 0 | 7.8 | 2.3 |
+| "Oye Tessia" r2 | 75 % | 90 % | 70 % | 1 (#38, 0.58) | 10.2 | 4.7 |
+
+En vivo, con la r2: las 3 frases **ya no la despiertan si se dicen articulando bien, pero sí si se dicen bajo y sin
+vocalizar** (dicho así, "oye te decía" suena casi igual que "oye tesia"). Además **despertó dos veces sin que nadie
+hablara**. El agente no guarda audio (RI-01) ni el puntaje, así que no se sabe qué la activó. La primera vez la
+evaluación del audio largo estaba corriendo en la Mac; no reproduce sonido, pero no se descartó del todo.
+
+Observaciones:
+
+- **Ningún modelo cumple con ningún umbral**: lo mejor es la r1 a 0.8 (68 % de detección y 2.3 falsos por 10 h) o la r2
+  a 0.5 (78 % y 10.2). Las metas son ≥ 90 % y ≤ 1.
+- La r2 arregló la familia "oye, te…" dicha normal, pero no el problema de fondo: los falsos despertares no bajaron.
+- **Hipótesis principal: falta variedad de voces.** Hay unas 10 voces "reales" (7 de Piper y 3 de Kokoro, más sus mezclas);
+  los modelos oficiales de openWakeWord usan ~900 hablantes. "hey jarvis" no se despertó ni una vez en 12.8 h.
+
+### 11.8 Siguientes pasos propuestos (por decidir con Emilio)
+
+1. **Ronda 3 con mucha más variedad de voces**: el modelo de Piper en inglés con ~900 hablantes (LibriTTS),
+   alimentado con fonemas en español. Antes, una prueba de pronunciación como la §11.2. Chatterbox se descartó para
+   esto porque alucinaba en el experimento 01.
+2. **Doble verificación**: al detectar el wake word, Whisper (local) transcribe los últimos ~1.5 s y, si no dice
+   "Tessia", Tessia se vuelve a dormir. Ataca los falsos despertares por frases parecidas y por ruidos, pero agrega
+   ~300–700 ms antes del sonido (RF-07 pide ≤ 300 ms). Es un cambio de arquitectura: necesitaría un ADR.
+3. **Registrar el puntaje** de cada despertar en el agente (solo el número, sin audio), para diagnosticar los
+   despertares de la prueba en vivo.
 
 ## 12. Conclusiones y recomendación
 
@@ -271,3 +383,4 @@ Las frases que hablan *de* Tessia ("le pregunté a Tessia") no se incluyen: ahí
 | Fecha | Cambio |
 |---|---|
 | 2026-12-14 | Plan inicial: dos modelos ("Tessia" y "Oye Tessia"), muestras con Piper y Kokoro, entrenamiento en la Mac, detección solo con la voz de Emilio (AirPods Max), frases trampa y 10 h de audio público procesado sin tiempo real. |
+| 2026-12-15 | Rondas 1 y 2: entorno, datos, entrenamiento, grabaciones, audio largo y prueba en vivo. Ninguna cumple; se proponen la ronda 3 (más voces) y la doble verificación. |
