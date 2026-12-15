@@ -18,6 +18,9 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 TtsProvider = Literal["kokoro", "elevenlabs"]
 TTS_PROVIDERS: tuple[TtsProvider, ...] = ("kokoro", "elevenlabs")
 
+LlmThinking = Literal["adaptive", "disabled"]
+LLM_THINKING_MODES: tuple[LlmThinking, ...] = ("adaptive", "disabled")
+
 DEFAULT_LLM_MODEL = "claude-haiku-5-5"
 DEFAULT_ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL"
 STT_MODEL = "mlx-community/whisper-large-v3-turbo"
@@ -46,6 +49,8 @@ class Settings:
     elevenlabs_api_key: str | None
     elevenlabs_voice_id: str
     llm_model: str
+    llm_thinking: LlmThinking
+    llm_cache: bool
     dev_log: bool
     data_dir: Path
     timezone: tzinfo | None  # None = la zona del sistema
@@ -61,6 +66,11 @@ class Settings:
 
 def _flag(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "si", "sí"}
+
+
+def _flag_on_by_default(value: str | None) -> bool:
+    """Activado salvo que digan explícitamente que no (vacío cuenta como sí)."""
+    return (value or "").strip().lower() not in {"0", "false", "no"}
 
 
 def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
@@ -85,6 +95,10 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
     if tts_provider == "elevenlabs" and not elevenlabs_key:
         raise ConfigError("TTS_PROVIDER=elevenlabs necesita ELEVENLABS_API_KEY.")
 
+    llm_thinking = (env.get("LLM_THINKING") or "adaptive").strip().lower()
+    if llm_thinking not in LLM_THINKING_MODES:
+        raise ConfigError(f"LLM_THINKING inválido: {llm_thinking!r}. Opciones: {', '.join(LLM_THINKING_MODES)}.")
+
     tz_name = (env.get("TESSIA_TIMEZONE") or "").strip()
     try:
         timezone = ZoneInfo(tz_name) if tz_name else None
@@ -97,6 +111,8 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
         elevenlabs_api_key=elevenlabs_key,
         elevenlabs_voice_id=(env.get("ELEVENLABS_VOICE_ID") or "").strip() or DEFAULT_ELEVENLABS_VOICE_ID,
         llm_model=(env.get("LLM_MODEL") or "").strip() or DEFAULT_LLM_MODEL,
+        llm_thinking=llm_thinking,  # type: ignore[arg-type]  # validado arriba
+        llm_cache=_flag_on_by_default(env.get("LLM_CACHE")),
         dev_log=_flag(env.get("TESSIA_DEV_LOG")),
         data_dir=Path(env.get("TESSIA_DATA_DIR") or REPO_ROOT / "data"),
         timezone=timezone,

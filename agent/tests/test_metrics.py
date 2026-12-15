@@ -39,9 +39,14 @@ def stt_request(duration: float, streamed: bool = False):
     return SimpleNamespace(type="stt_metrics", duration=duration, streamed=streamed)
 
 
-def llm(ttft: float, tokens_in: int, tokens_out: int, cancelled: bool = False):
+def llm(ttft: float, tokens_in: int, tokens_out: int, cancelled: bool = False, cached: int = 0):
     return SimpleNamespace(
-        type="llm_metrics", ttft=ttft, prompt_tokens=tokens_in, completion_tokens=tokens_out, cancelled=cancelled
+        type="llm_metrics",
+        ttft=ttft,
+        prompt_tokens=tokens_in,
+        completion_tokens=tokens_out,
+        cancelled=cancelled,
+        prompt_cached_tokens=cached,
     )
 
 
@@ -56,8 +61,8 @@ def test_records_a_full_turn(tmp_path: Path):
     rec.user_stopped_speaking()
     rec.add(stt_request(0.45))
     rec.add(eou(0.7, 0.6))
-    rec.add(llm(0.5, 1200, 30))
-    rec.add(llm(0.4, 1300, 20))  # segunda llamada (después de una herramienta)
+    rec.add(llm(0.5, 1200, 30, cached=1000))
+    rec.add(llm(0.4, 1300, 20, cached=1200))  # segunda llamada (después de una herramienta)
     rec.tool_called("get_time")
     rec.add(tts(0.2, 40))
     rec.add(tts(0.3, 25))  # segunda oración
@@ -73,6 +78,7 @@ def test_records_a_full_turn(tmp_path: Path):
     assert line["llm_ttft_ms"] == 500  # solo la primera llamada
     assert line["llm_in_tokens"] == 2500
     assert line["llm_out_tokens"] == 50
+    assert line["llm_cached_tokens"] == 2200  # leídos de la caché de prompts
     assert line["tts_ttfb_ms"] == 200  # solo la primera oración
     assert line["tts_chars"] == 65
     assert line["tools"] == ["get_time"]

@@ -63,3 +63,24 @@ def test_timezone_from_env():
 def test_invalid_timezone_fails_early():
     with pytest.raises(ConfigError, match="TESSIA_TIMEZONE"):
         load_settings({**BASE_ENV, "TESSIA_TIMEZONE": "Mexico/Ciudad_Inventada"})
+
+
+def test_llm_defaults_think_and_cache():
+    settings = load_settings(BASE_ENV)
+
+    assert settings.llm_thinking == "adaptive"
+    assert settings.llm_cache is True
+
+
+def test_llm_thinking_can_be_disabled():
+    assert load_settings({**BASE_ENV, "LLM_THINKING": "Disabled"}).llm_thinking == "disabled"
+
+
+def test_invalid_llm_thinking_fails_early():
+    with pytest.raises(ConfigError, match="LLM_THINKING"):
+        load_settings({**BASE_ENV, "LLM_THINKING": "mucho"})
+
+
+@pytest.mark.parametrize(("value", "expected"), [("0", False), ("no", False), ("1", True), ("", True)])
+def test_llm_cache_flag(value, expected):
+    assert load_settings({**BASE_ENV, "LLM_CACHE": value}).llm_cache is expected

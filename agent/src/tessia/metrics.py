@@ -66,6 +66,7 @@ class TurnMetrics:
     tts_chars: int = 0
     llm_in_tokens: int = 0
     llm_out_tokens: int = 0
+    llm_cached_tokens: int = 0
     llm_empty_replies: int = 0
     searches: int = 0
     interrupted: bool = False
@@ -177,6 +178,7 @@ class MetricsRecorder:
                 turn.llm_ttft_ms = round(metric.ttft * 1000)
             turn.llm_in_tokens += metric.prompt_tokens
             turn.llm_out_tokens += metric.completion_tokens
+            turn.llm_cached_tokens += getattr(metric, "prompt_cached_tokens", 0) or 0
         elif kind == "tts_metrics":
             if turn.tts_ttfb_ms is None and self._is_reply(
                 getattr(metric, "speech_id", None)

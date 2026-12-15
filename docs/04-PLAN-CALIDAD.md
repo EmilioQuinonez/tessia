@@ -223,6 +223,7 @@ El agente escribe **una línea JSON por turno** (formato JSON Lines) usando los 
 | `total_ms` | Última palabra → empieza a sonar Tessia (la métrica de RNF-01) |
 | `tools` | Nombres de las herramientas usadas (sin argumentos) |
 | `tts_chars`, `llm_in_tokens`, `llm_out_tokens`, `searches` | Para el costo (RNF-13) |
+| `llm_cached_tokens` | Tokens de entrada leídos de la caché de prompts (si es 0 en turnos seguidos, la caché no está funcionando) |
 | `llm_empty_replies` | Llamadas al LLM que terminaron sin texto ni herramientas (p. ej. el thinking agotó `max_tokens`); sin contar las anticipadas canceladas |
 | `interrupted` | Si el usuario interrumpió |
 | `stt_provider`, `tts_provider` | Proveedores usados, para no mezclar mediciones (p. ej. Kokoro en pruebas vs. ElevenLabs) |
@@ -261,3 +262,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-12 | Verificación de RF-41 (bienvenida) en §6. |
 | 2026-12-14 | Métricas (§7): `stt_ms` se divide en `transcript_ms` (incluye el silencio del VAD) y `stt_request_ms` (solo el STT); nuevo `llm_empty_replies`; los valores inválidos de LiveKit se guardan como nulos. |
 | 2026-12-14 | Verificación de RF-03 en §6: interrumpir con el wake word y que los ruidos no corten la respuesta. |
+| 2026-12-14 | Métricas (§7): nuevo `llm_cached_tokens`. |
