@@ -580,6 +580,22 @@ la "b" ya significa "Fish + ronda 1"); ~7 min cada una.
   por 10 h. Con 16 tomas, cada toma vale 6 puntos y 0.8 por 10 h es un solo despertar en 12.8 h: los resultados que
   cumplen están en el borde.
 
+### 11.18 Prueba en vivo de r4b_2 (2026-12-18)
+
+`tessia console` con `oye_tessia_r4b_2` y umbral 0.7 (cambio temporal en `config.py` y `main.py`, sin commit), con
+AirPods. **Escucha de Emilio**:
+
+- **"Oye Tessia" sola responde perfecto.**
+- **Dicho de corrido con el comando también despierta**, pero el comando llega cortado: se pierde el principio.
+- **Falsos despertares**: solo "oye, te decía" **dicho rápido**. Dicho normal lo ignora, igual que "oye, te sirvo",
+  "oye, Tesla" y las demás. Emilio lo considera aceptable. En la ronda 1 las tres despertaban (§11.6).
+
+**Por qué se corta el comando** (diagnóstico, sin cambiar código). `WakeWordGate` manda silencio a LiveKit hasta que el
+detector avisa, y desde ahí deja pasar el audio. openWakeWord avisa un poco **después** de que termina "Tessia". Medido
+con las 20 grabaciones "petición" (fin de "Tessia" según las marcas de tiempo de Whisper contra el primer pedazo con
+puntaje ≥ 0.7): de las 8 que detecta, avisa **100–200 ms tarde**, y en 5 la primera palabra del comando ("pon",
+"apaga", "para", "cuánto") ya empezó y se pierde. A eso se suma lo que tarda el VAD en reconocer que alguien habla.
+
 ## 12. Conclusiones y recomendación
 
 *Pendiente.*
@@ -667,4 +683,5 @@ Las frases que hablan *de* Tessia ("le pregunté a Tessia") no se incluyen: ahí
 | 2026-12-15 | Rondas 1 y 2: entorno, datos, entrenamiento, grabaciones, audio largo y prueba en vivo. Ninguna cumple; se proponen la ronda 3 (más voces) y la doble verificación. |
 | 2026-12-16 | Ronda 3 (voces clonadas), variación entre entrenamientos, prueba chica con Fish Audio y plan de la ronda 4. |
 | 2026-12-17 | Ronda 4, paso 1: 50 voces nuevas de Fish; se quedan todas. |
+| 2026-12-18 | Prueba en vivo de r4b_2: despierta bien y solo falla con "oye, te decía" rápido; el comando de corrido llega cortado (100–200 ms de retraso del detector). |
 | 2026-12-18 | Ronda 4, pasos 2 a 4: datos de Fish, 4 modelos y evaluación. r4b_2 (umbral 0.7): uso real 88 %, 0.8 falsos por 10 h; petición se cae. |
