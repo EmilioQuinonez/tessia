@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | 🔬 En curso (rondas 1 y 2 hechas; ninguna cumple) |
+| Estado | 🔬 En curso (rondas 1 a 4 hechas; la r4 queda a una toma de cumplir en uso real) |
 | Rama | `feature/wakeWordTessia` (el plan va en `docs/experimento02WakeWord`) |
 | Código | `experiments/wakeword/` |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — micrófono: AirPods Max |
@@ -533,6 +533,53 @@ como positivas confundirían al modelo con la frase trampa.
 
 Una llamada tardó más de 120 s y se cortó; para la generación grande se reintenta también al vencer el tiempo.
 
+### 11.17 Ronda 4, pasos 2 a 4: datos, entrenamiento y evaluación (2026-12-17 y 2026-12-18)
+
+**Datos** (`generate_fish.py`, todo con `s3-pro-free`, $0; ~6,600 llamadas en ~2 h, sin 429 ni 402; ~20 llamadas se
+quedaron colgadas y se reintentaron). 10 voces completas (5 y 5, al azar con semilla fija) quedaron solo para la prueba
+interna.
+
+| Conjunto | Generadas | Pasan el filtro de Whisper | Train | Test |
+|---|---|---|---|---|
+| Positivas | 3,500 | 3,252 (93 %) | 2,791 | 461 |
+| Negativas | 3,000 | 3,000 (100 %) | 2,538 | 462 |
+
+- En las positivas, la etiqueta (`<soft>`, `<fast>`), la grafía y la velocidad no cambian la tasa (92–93 %). La
+  puntuación sí: "¡Oye, Tessia!" pasa 97–98 % y "Oye, Tessia," / "Oye, Tessia..." / "¿Oye, Tessia?" 89–90 %.
+- El rechazo más común es "Oye, te decía" (111 clips). Cuatro voces fallan mucho ("femenino 2" 26 %, "mujer 30 anoss"
+  54 %, "Mujer" 56 %, "señora mexicana" 67 %); solo entran sus clips buenos. Emilio decidió dejarlas.
+- Ninguna negativa suena a "Oye Tessia" para Whisper, ni "Oye, Tesla" ni las `<soft>`.
+
+**Conjuntos**: `oye_tessia_r4a` (solo Fish), `oye_tessia_r4b` (Fish + ronda 1 hasta 5,000; test 461 + 500) y
+`negativos_r4` (2,538 de Fish + 8,000 de la ronda 2). Dos corridas de cada versión (`_2` es la segunda: en esta ronda
+la "b" ya significa "Fish + ronda 1"); ~7 min cada una.
+
+**Evaluación** (`eval-20261218-010331`). "Uso real" = las 16 tomas "sola" que no son en voz baja (03, 08, 13 y 18),
+§11.13. Falsos despertares en las 12.8 h.
+
+| Modelo | Umbral | Sola | Petición | Música | Total | Uso real | Trampa | Falsos por 10 h |
+|---|---|---|---|---|---|---|---|---|
+| r1 | 0.5 | 75 % | 80 % | 65 % | 73 % | 81 % | 0 | 7.8 |
+| r2 | 0.5 | 75 % | 90 % | 70 % | 78 % | 81 % | 1 | 10.2 |
+| r4a | 0.5 | 75 % | 25 % | 40 % | 47 % | 75 % | 0 | 3.1 |
+| r4a_2 | 0.5 | 80 % | 30 % | 50 % | 53 % | 81 % | 0 | 3.9 |
+| r4b | 0.5 | 80 % | 35 % | 50 % | 55 % | 88 % | 0 | 7.0 |
+| r4b_2 | 0.5 | 85 % | 50 % | 60 % | 65 % | 88 % | 0 | 3.1 |
+| **r4b_2** | **0.7** | 85 % | 35 % | 60 % | 60 % | **88 %** | **0** | **0.8** |
+| Ensamble r4a + r4a_2 + r4b + r4b_2 | 0.5 | — | — | — | 58 % | 88 % | 0 | 0.8 |
+| Ensamble r4b + r4b_2 | 0.7 | — | — | — | 53 % | 88 % | 0 | 0.8 |
+
+- **"Sola" sube por primera vez** (80–85 %; antes 75 % en todas las rondas) y el **uso real llega a 88 % (14/16)**:
+  a una toma de la meta (≥ 90 % pide 15/16). Ningún modelo anterior pasó de 81 %.
+- **r4b_2 con umbral 0.7 cumple los falsos despertares** (0.8 por 10 h, ≤ 1) sin frases trampa. Es la primera vez que
+  un modelo cumple esa meta con la detección de uso real arriba de 81 %.
+- **"Petición" se cae** (25–50 % contra 80–90 % de r1 y r2), como con las voces clonadas de la r3. Hipótesis: los clips
+  de Fish son "Oye Tessia" aislado con silencio al final, y dicho de corrido con la petición ya no se parece. Mezclar
+  con la ronda 1 lo mejora un poco. "Música" también baja (40–60 %).
+- **La variación entre corridas sigue grande**: r4b y r4b_2 (mismos datos) difieren 10 puntos en total y 4 falsos
+  por 10 h. Con 16 tomas, cada toma vale 6 puntos y 0.8 por 10 h es un solo despertar en 12.8 h: los resultados que
+  cumplen están en el borde.
+
 ## 12. Conclusiones y recomendación
 
 *Pendiente.*
@@ -620,3 +667,4 @@ Las frases que hablan *de* Tessia ("le pregunté a Tessia") no se incluyen: ahí
 | 2026-12-15 | Rondas 1 y 2: entorno, datos, entrenamiento, grabaciones, audio largo y prueba en vivo. Ninguna cumple; se proponen la ronda 3 (más voces) y la doble verificación. |
 | 2026-12-16 | Ronda 3 (voces clonadas), variación entre entrenamientos, prueba chica con Fish Audio y plan de la ronda 4. |
 | 2026-12-17 | Ronda 4, paso 1: 50 voces nuevas de Fish; se quedan todas. |
+| 2026-12-18 | Ronda 4, pasos 2 a 4: datos de Fish, 4 modelos y evaluación. r4b_2 (umbral 0.7): uso real 88 %, 0.8 falsos por 10 h; petición se cae. |
