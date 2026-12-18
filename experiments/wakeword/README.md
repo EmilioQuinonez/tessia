@@ -47,6 +47,7 @@ No usa APIs de pago, así que no hay `.env`.
 | Muestras sintéticas | `.venv/bin/python generate_clips.py <conjunto> --n 5000 --split train` (y `--n 1000 --split test`) | ~10 min por 6,000 |
 | Entrenar | `./train.sh tessia` · `./train.sh oye_tessia` · `POS=oye_tessia NEG=negativos_r2 ./train.sh oye_tessia_r2` | ~6–7 min |
 | Grabar pruebas con voz real | `.venv/bin/python record.py` (170 tomas en `recordings/exp02/`) | ~25 min |
+| Grabar tomas para entrenar (ronda 4) | `.venv/bin/python record_train.py` (210 tomas en `recordings/exp02_entrenamiento/emilio/`; familia: `--persona <nombre> --corta`, 40 tomas) | ~30–40 min (familia ~6) |
 | Audio largo para falsos despertares | `.venv/bin/python prepare_eval_audio.py` (12.8 h) | ~5 min |
 | Evaluar | `.venv/bin/python evaluate.py` (`--sin-largo` para solo grabaciones) | ~25 min la primera vez; luego usa caché |
 
