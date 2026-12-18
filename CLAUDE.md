@@ -129,7 +129,9 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
      llave `FISH_API_KEY`; 97 % de clips buenos en la prueba chica), plan aprobado en §11.15.
      **2026-12-18**: ronda 4 hecha (§11.16–§11.17, `generate_fish.py`): **r4b_2 con umbral 0.7** da 88 % en uso real
      (meta 90 %: le falta 1 de 16 tomas) y **0.8 falsos por 10 h** (cumple), pero "petición" dicha de corrido cae a 35 %.
-     Siguiente paso por decidir con Emilio.
+     Siguiente paso por decidir con Emilio. Propuesta: (1) prueba en vivo de r4b_2 (umbral 0.7) en el agente;
+     (2) mientras, positivas de Fish con petición ("Oye Tessia, ¿qué hora es?") cortadas tras "Tessia" con Whisper;
+     (3) más corridas de r4b para el ensamble; (4) grabaciones reales (§11.13) en reserva.
   2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.
