@@ -493,7 +493,7 @@ El acento es mexicano o latino neutro, a diferencia de las voces colombianas y v
 **Escucha de Emilio**: 15 de 16 voces suenan bien. "Pibble" se entiende pero suena a caricatura; se descarta y se
 evitan las voces animadas o de personaje. **Emilio decidió hacer la ronda 4 con la API de Fish.**
 
-### 11.15 Ronda 4 con Fish Audio (plan aprobado, 2026-12-16; por empezar)
+### 11.15 Ronda 4 con Fish Audio (plan aprobado, 2026-12-16)
 
 Reemplaza el uso de `record_train.py` por ahora: las grabaciones reales para entrenar (§11.13) quedan como opción si
 Fish no basta. Pasos, en orden:
@@ -509,6 +509,29 @@ Fish no basta. Pasos, en orden:
 
 Generación: ~6,600 llamadas en serie (~2 h), siempre con `s3-pro-free`. Si se repiten los 429 se detiene y se avisa;
 se puede repartir en dos días.
+
+### 11.16 Ronda 4, paso 1: voces (2026-12-17)
+
+`generate_fish.py`. La búsqueda de la biblioteca pública de Fish con ~37 términos ("narradora", "señora", "abuelo",
+"mexicana", "locutor"…) dio ~11,500 voces en español. Se filtraron las que, según su descripción, tienen acento mexicano
+o latino, y se eligieron a mano **50 nuevas: 25 de mujer y 25 de hombre**, de varias edades (incluye "Abuela",
+"ANCIANO" y "señora mexicana"). Se dejaron fuera personajes, personas reales, youtubers y voces de terror o de
+caricatura. Con las 15 de la prueba chica son **65 voces** (35 de mujer, 30 de hombre).
+
+Cada voz nueva dijo "Oye, Tessia." y "Oye, Tesia." (100 llamadas, $0):
+
+| | Clips |
+|---|---|
+| Pasan el filtro de Whisper | 89/100 |
+| Whisper escribe "Oye, te decía" | 7 |
+| Whisper escribe "Oye, te sea" u "Ollete ya" | 4 |
+
+Los rechazos son clips muy cortos (~0.6–0.9 s). **Escucha de Emilio**: ninguna voz suena mal; las rechazadas no dicen
+"Oye Tessia" de corrido y por eso Whisper no lo reconoce. **Se quedan las 50**: el filtro decide clip por clip en el
+paso 2, así que los clips cortados se tiran y el resto de la voz se usa. Las que dicen "te decía" se siguen tirando:
+como positivas confundirían al modelo con la frase trampa.
+
+Una llamada tardó más de 120 s y se cortó; para la generación grande se reintenta también al vencer el tiempo.
 
 ## 12. Conclusiones y recomendación
 
@@ -595,3 +618,5 @@ Las frases que hablan *de* Tessia ("le pregunté a Tessia") no se incluyen: ahí
 |---|---|
 | 2026-12-14 | Plan inicial: dos modelos ("Tessia" y "Oye Tessia"), muestras con Piper y Kokoro, entrenamiento en la Mac, detección solo con la voz de Emilio (AirPods Max), frases trampa y 10 h de audio público procesado sin tiempo real. |
 | 2026-12-15 | Rondas 1 y 2: entorno, datos, entrenamiento, grabaciones, audio largo y prueba en vivo. Ninguna cumple; se proponen la ronda 3 (más voces) y la doble verificación. |
+| 2026-12-16 | Ronda 3 (voces clonadas), variación entre entrenamientos, prueba chica con Fish Audio y plan de la ronda 4. |
+| 2026-12-17 | Ronda 4, paso 1: 50 voces nuevas de Fish; se quedan todas. |
