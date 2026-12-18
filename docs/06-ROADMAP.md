@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-14 |
+| Última actualización | 2026-12-18 |
 | Relacionados | [Visión](01-VISION.md) · [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Plan de calidad](04-PLAN-CALIDAD.md) |
 
 Fases de Tessia v2: qué entrega cada una, cuándo se considera terminada y en qué estado va.
@@ -18,7 +18,7 @@ Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([
 |---|---|---|---|
 | **0** | Bases: repo, experimento de voz y documentos | 2026-11-25 → 2026-12-12 | ✅ Completado |
 | **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-12 (meta: 2026-12-31) | ✅ Completado |
-| Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | 📝 Planeado |
+| Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | ✅ Completado (2026-12-18): "Oye Tessia" (`oye_tessia_r4b_2`); falta integrarlo |
 | **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
 | **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 📝 Planeado |
 | **4** | Memoria, speaker ID y perfiles de la familia | Después del MVP | 📝 Planeado |
@@ -34,7 +34,7 @@ gantt
     section Fases
     Fase 0 · Bases                  :done,    f0, 2026-11-25, 2026-12-12
     Fase 1 · Agente en consola      :done,    f1, 2026-12-12, 1d
-    Experimento 02 · Wake word      :         e2, 2026-12-20, 2027-01-15
+    Experimento 02 · Wake word      :done,    e2, 2026-12-14, 2026-12-18
     Fase 3 · Integraciones          :         f3, 2027-01-01, 2027-01-31
     section Hitos
     OBJ-01                          :milestone, 2026-12-31, 0d
@@ -129,3 +129,5 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-14 | Mediciones formales de la fase 1 (RF-03, RF-04, RF-06, RF-07): fase 1 cerrada sin pendientes. |
 | 2026-12-14 | Latencia del STT revisada (no hay regresión); hallazgo de respuestas vacías del LLM. |
 | 2026-12-14 | Plan del experimento 02: se entrenan "Tessia" y "Oye Tessia"; detección medida solo con la voz de Emilio. |
+| 2026-12-15 | Experimento 02 en curso: rondas 1 y 2 entrenadas y medidas; ninguna cumple OBJ-02. |
+| 2026-12-18 | Experimento 02 cerrado: "Oye Tessia" (`oye_tessia_r4b_2`, umbral 0.7); cumple los falsos despertares y la detección en uso real (88 %) se acepta. Falta integrarlo al agente. |
