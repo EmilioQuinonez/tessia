@@ -124,6 +124,9 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
      2.3–10 falsos despertares por 10 h, contra ≥ 90 % y ≤ 1). En vivo se confunde con "oye, te decía" dicho bajo y despertó
      sola dos veces. Por decidir: ronda 3 con Piper LibriTTS (~900 voces, fonemas en español), doble verificación con
      Whisper (necesitaría un ADR) y registrar el puntaje de cada despertar. Puede ir en paralelo a la fase 3.
+     **2026-12-16**: la ronda 3 (voces clonadas con XTTS/F5) salió peor; la variación entre entrenamientos es grande (§11.12).
+     Emilio quiere quedarse con "Oye Tessia". **Siguiente: ronda 4 con Fish Audio S3 Pro gratis** (`s3-pro-free`,
+     llave `FISH_API_KEY`; 97 % de clips buenos en la prueba chica), plan aprobado en §11.15, por empezar por el paso 1.
   2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.

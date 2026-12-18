@@ -299,6 +299,217 @@ Observaciones:
 3. **Registrar el puntaje** de cada despertar en el agente (solo el número, sin audio), para diagnosticar los
    despertares de la prueba en vivo.
 
+Emilio eligió empezar por la ronda 3. El registro del puntaje queda para después, en su propia rama, porque
+toca `agent/` y no el experimento. La doble verificación se deja para el final, solo si la ronda 3 no basta.
+
+### 11.9 Ronda 3: más voces con Piper LibriTTS (plan, 2026-12-15)
+
+**Voz**: `en_US-libritts_r-medium` (904 hablantes, ~75 MB, en `models/piper/en/`). Es un modelo en inglés, pero
+Piper trabaja con fonemas IPA de espeak: se fonemiza el texto **en español** (`es-419`) y se le pasan esos fonemas.
+"Tesia" y "Tessia" solo usan fonemas que también existen en inglés (`tˈesja`, `tˈessja`). En "Oye" aparece `ʝ`, que el
+inglés no tiene; se cambia por `j` (la "y" de *yes*), que suena casi igual.
+
+**Riesgo**: que todas las voces suenen con acento gringo y el modelo aprenda un "Tessia" que nadie en casa dice.
+Por eso las voces de LibriTTS se **suman** a las de la ronda 1 (Piper en español y Kokoro), no las reemplazan.
+
+**Pasos**:
+
+1. **Prueba de pronunciación** (`pronunciation_test.py --libritts`): 40 hablantes al azar (semilla fija), "Tesia" y
+   "Tessia", sola y con "Oye". Emilio las escucha y marca las que no suenan a "Tessia". **Si se descartan más de la
+   mitad, la ronda 3 no sigue** y se pasa a la siguiente alternativa.
+2. Si pasa: generar positivas con una mezcla de voces (proporción por decidir según el paso 1) y las mismas negativas
+   de la ronda 2; entrenar `oye_tessia_r3` y evaluar igual que las rondas 1 y 2 (grabaciones, audio largo y en vivo).
+
+**Resultado del paso 1 (2026-12-15)**: 164 muestras (40 hablantes + referencia `es_MX-claude`) en ~3 s. Emilio las
+escuchó: **todas suenan muy gringas**. Los fonemas en español no bastan: el acento viene de la voz, no del texto.
+Se cumple el criterio de corte → **la ronda 3 con LibriTTS no sigue**. El modelo se queda en `models/piper/en/`
+por si sirve para negativas.
+
+### 11.10 Ronda 3, opción A: TTS que clonan voces en español (2026-12-15)
+
+En lugar de LibriTTS, tres TTS que clonan una voz a partir de un clip: **Chatterbox multilingüe** (MIT, ya instalado
+desde el experimento 01), **F5-TTS en español** (`jpgallegoar/F5-Spanish`, CC BY-NC 4.0) y **XTTS-v2** (`coqui-tts` 0.28,
+CPML no comercial). Las licencias no comerciales no son problema: el modelo que se entrene es de **uso personal**.
+
+**Voces de referencia**: OpenSLR 72 (Colombia) y 75 (Venezuela), voluntarios leyendo, CC BY-SA 4.0, ~4 GB.
+Tienen **56 hablantes** en total (16 + 17 + 11 + 12), no 900. No se usan MLS ni FLEURS porque son el audio de evaluación.
+Common Voice en español (26,896 hablantes, CC0, con acento mexicano) queda como siguiente fuente si hace falta; pesa
+~48 GB y se descarga desde Mozilla Data Collective con cuenta.
+
+**Ajustes**: F5 calcula la duración en proporción al texto de referencia y cortaba "Oye, Tesia" a ~0.5 s; se fija en
+0.75 s (sola) y 1.15 s (con "Oye"). XTTS necesita `transformers<5` y `datasets<4.5`. Cada motor corre en su entorno:
+Chatterbox en `experiments/voz/.venv` y los otros dos en `experiments/wakeword/.venv-tts`.
+
+**Prueba de pronunciación** (`clone_test.py`): 12 hablantes (3 por carpeta) × "Tesia"/"Tessia" × sola/"Oye", con la voz
+original al lado. Emilio marcó lo que no sonaba a "Tessia":
+
+| Motor | Mal (de 48) | Mal con "Oye" (de 24) | Tiempo por muestra (M3 Pro) | Muestras de más de 3 s |
+|---|---|---|---|---|
+| **XTTS-v2** (CPU) | **6 (13 %)** | **2 (8 %)** | ~1.5 s | 5 |
+| F5-TTS español (MPS) | 15 (31 %) | 6 (25 %) | ~4.2 s | 0 (duración fija) |
+| Chatterbox multilingüe (MPS) | 25 (52 %) | 11 (46 %) | ~10 s | 17 |
+
+- Chatterbox no pasa el criterio de corte (más de la mitad mal) y además alucina: alarga un tercio de las muestras.
+- **Los errores se concentran en 3 hablantes** (`ve_male_03397`, `ve_female_06136`, `co_female_07508`), que fallan en los
+  tres motores: el problema parece estar en sus clips de referencia, no en el motor.
+- **XTTS-v2 es el que menos falla y el más rápido.**
+- **Las muestras buenas de F5 suenan muy bien**, mejor que las de XTTS según Emilio. Sus fallos se concentran en los
+  3 hablantes de arriba, así que con un filtro automático (Whisper) puede aportar calidad y variedad de entonación.
+
+### 11.11 Ronda 3, prueba chica: `oye_tessia_r3` (2026-12-15)
+
+`generate_cloned.py`: cada muestra usa un hablante de OpenSLR al azar, uno de sus clips como referencia, un texto de
+"Oye Tessia" y una velocidad al azar. 8 de los 56 hablantes (2 por carpeta) quedan solo para test. XTTS (CPU) y F5 (MPS)
+corrieron a la vez: **85 min** para 2,200 + 1,100 muestras.
+
+**Filtro con Whisper** large-v3-turbo (~40 min): se queda una muestra si su transcripción, sin espacios ni puntuación,
+contiene "oye" + "tesia" (con variantes como "O yetesia" u "Oye, texia") y dura ≤ 2.5 s.
+
+| Motor | Buenas (train) | Buenas (test) | Rechazos típicos |
+|---|---|---|---|
+| XTTS | 1,265 de 1,900 (67 %) | 212 de 300 | **"Oye (te) decía" (~350 de 635)** y muestras de más de 2.5 s (160) |
+| F5 | 656 de 950 (69 %) | 95 de 150 | "Gracias." o "¡Suscríbete al canal!" (audio roto: Whisper alucina) y **"Oye, te decía" (28)** |
+
+La primera versión del filtro exigía "oye" y "tesia" como palabras separadas y rechazó ~100 buenas; se corrigió
+(`rescatar`, sin volver a transcribir).
+
+**Conjunto**: train = 1,265 XTTS + 656 F5 + 3,079 de la ronda 1 (5,000, como antes); test = 212 + 95 + 500.
+Mismas negativas y configuración que la r2 (`oye_tessia_r3.yml`). Entrenamiento: 7 min.
+
+| Modelo (umbral 0.5) | Sola | Petición | Música | Trampa | Falsos por 10 h |
+|---|---|---|---|---|---|
+| "Oye Tessia" r2 | 75 % | **90 %** | 70 % | 1 | 10.2 |
+| "Oye Tessia" r3 | 75 % | **25 %** | 45 % | 0 | 6.3 |
+
+**La r3 es peor.** Con tus grabaciones de "Oye Tessia, <petición>" la detección se desploma. Los falsos despertares bajan,
+pero no llegan a la meta y no compensan. Ningún umbral la salva: a 0.3 detecta el 55 %.
+
+Diagnóstico (sin cambiar nada):
+
+- La r3 se activa **en el mismo instante** que la r2, pero con mucho menos puntaje: se volvió más estricta, no más lenta.
+- Con sus **propias muestras de test va muy bien**: 96 % de XTTS, 100 % de F5 y 99 % de la ronda 1.
+  Falla solo con la voz real de Emilio.
+- **Descartado: falta de agudos en el micrófono.** Energía por encima de 4 kHz: grabaciones de Emilio 1.5 %,
+  clonadas 2.0–2.1 %, ronda 1 4.0 %. Las clonadas se parecen *más* a sus grabaciones que la ronda 1.
+- **Descartado: "aprendió a esperar silencio después del nombre".** Al pegar otra frase justo después de las muestras
+  sintéticas de test, la r3 las detecta igual que antes (96 %, 100 % y 99 %).
+- **Hipótesis principal (sin probar): las positivas clonadas que pasaron están demasiado cerca del límite.**
+  Los dos motores pronuncian "Oye, Tesia" muchas veces como "oye, te decía" (~18 % de lo que generó XTTS). Lo que pasó
+  el filtro probablemente incluye muchas pronunciaciones "límite" que Whisper todavía entiende como "Tesia". Junto con
+  las negativas "oye, te…" de la r2, el modelo aprende una frontera muy angosta. Esto cuadra con que sea más estricto
+  y tenga menos falsos despertares. Un "Oye Tessia, prende…" real, dicho de corrido, quedaría del lado de "te decía".
+- **Sin medir: la variación entre entrenamientos.** Cada ronda es un solo entrenamiento y cada categoría tiene 20 grabaciones.
+  No se sabe cuánto cambiaría la r2 o la r3 con solo volver a entrenarla.
+
+### 11.12 Variación entre entrenamientos y ensambles (2026-12-16)
+
+`openwakeword.train` no fija semilla: la inicialización y el aumento de datos cambian en cada corrida. La r2 y la r3 se
+volvieron a entrenar con los mismos datos y la misma configuración (`oye_tessia_r2b`, `oye_tessia_r3b`; ~7 min cada una).
+
+| Modelo (umbral 0.5) | Sola | Petición | Música | Total | Trampa | Falsos por 10 h |
+|---|---|---|---|---|---|---|
+| r2 | 75 % | 90 % | 70 % | 78 % | 1 | 10.2 |
+| r2b | 75 % | 65 % | 55 % | 65 % | 0 | 6.3 |
+| r3 | 75 % | 25 % | 45 % | 48 % | 0 | 6.3 |
+| r3b | 75 % | 40 % | 45 % | 53 % | 0 | 5.5 |
+
+- **La variación es grande**: con los mismos datos, la detección total cambia 13 puntos y "petición" 25. Las diferencias
+  entre rondas de §11.4–§11.7 están en buena parte dentro de ese ruido.
+- **La r3 es peor que la r2 en las dos corridas** (48–53 % contra 65–78 %): las voces clonadas no ayudaron.
+- **"Sola" se queda en 75 % en todas**: las mismas 5 tomas (voz baja) fallan siempre. Ningún dato sintético lo arregla.
+
+**Ensambles** (promedio de los puntajes de varios modelos; cada uno cuesta ~1.8 ms por pedazo, así que 3 caben en el
+límite de 5 ms). Calculado con los puntajes guardados, sin entrenar:
+
+| Ensamble | Umbral | Detección | Trampa | Falsos por 10 h |
+|---|---|---|---|---|
+| r2 solo | 0.5 | 78 % | 1 | 10.2 |
+| r1 + r2 + r2b | 0.4 | 78 % | 0 | 6.3 |
+| r1 + r2 + r2b | 0.5 | 70 % | 0 | 3.9 |
+| r1 + r2 + r2b | 0.7 | 61 % | 0 | 1.6 |
+| r2 + r2b + r3 + r3b | 0.4 | 65 % | 0 | 4.7 |
+
+El ensamble mejora el balance (misma detección con ~40 % menos falsos despertares), pero **ninguna combinación se acerca
+a ≥ 90 % y ≤ 1 a la vez**. Con datos sintéticos el experimento parece haber tocado techo: lo que falla (voz baja, petición
+dicha de corrido, música) es justo lo que ninguna voz sintética reproduce.
+
+### 11.13 Ronda 4: grabaciones reales para entrenar (plan, 2026-12-16)
+
+Emilio quiere quedarse con "Oye Tessia", así que la ronda 4 entrena con su voz real (opción C). **Las 170 tomas de
+`recordings/exp02/` siguen sin usarse para entrenar**: las nuevas van en otra carpeta y la evaluación no cambia.
+
+`record_train.py` guarda en `recordings/exp02_entrenamiento/<persona>/` (fuera de git; nunca sale de la Mac):
+
+| Conjunto | Tomas (Emilio) | Para qué |
+|---|---|---|
+| `positivas/sola` | 40 | Tonos variados; **voz baja en 1 de cada 4** (las 5 tomas que siempre fallan) |
+| `positivas/peticion` | 50 | "Oye Tessia" pegado a la petición, de corrido. Peticiones distintas a las de la evaluación |
+| `positivas/musica` | 30 | Con música en una bocina |
+| `positivas/ruido` | 20 | Con otro ruido: tele, ventilador, agua, cocina |
+| `negativas/oye_te` | 40 | La familia "oye, te…" dicha **bajo y sin articular**, como en la prueba en vivo |
+| `negativas/parecidas` | 20 | Nombres y palabras parecidas que no están en el anexo A |
+| `negativas/platica` | 10 | Frases comunes de la casa |
+| **Total** | **210** | ~30–40 min |
+
+Para la familia hay una lista corta (`--corta`: 15 sola, 15 petición y 10 "oye, te…"; ~6 min por persona).
+
+Decisiones y riesgos:
+
+- **"Oye, te decía", "oye, te sirvo" y "oye, Tesla" sí se graban como negativas.** En §11.7 se dejaron fuera para
+  volver a probarlas en vivo, pero son la causa principal de los falsos despertares. A cambio, la prueba en vivo de
+  esas 3 ya no es limpia; las 50 frases trampa del anexo A siguen intactas.
+- **Corte de las peticiones**: openWakeWord espera que la palabra termine al final del clip. Al preparar los datos,
+  Whisper (con marcas de tiempo por palabra) corta cada toma justo después de "Tessia", y se conserva cómo suena
+  pegada a la siguiente palabra.
+- **Proporción**: 140 positivas reales contra ~5,000 sintéticas. Se repiten (con el aumento de datos de siempre:
+  ruido y reverberación) hasta ser ~30 % de las positivas, y se apartan ~15 % de las tomas como prueba interna.
+- **Se ajusta a la voz de Emilio** (y de quien grabe): una visita podría tener que repetirlo. Para la casa es aceptable.
+- **Mismo micrófono** (AirPods Max) en la evaluación y en el entrenamiento: el resultado puede salir optimista para
+  otros micrófonos (cliente web, satélites). Se anota como limitación.
+- Por la variación de §11.12, se entrenan 3 modelos y se mide cada uno y su ensamble.
+
+**Uso real (Emilio, 2026-12-16)**: casi nunca le hablará en voz baja, normalmente la despierta primero y luego pide,
+y la música saldrá de la misma bocina que escucha (la cancelación de eco la quita). Por eso, además del total, se
+reporta un resultado de **uso real**: tomas "sola" sin las de voz baja. El total sigue reportándose igual.
+
+### 11.14 Prueba chica con Fish Audio S3 Pro gratis (2026-12-16)
+
+Emilio consiguió una llave de Fish Audio. El modelo `s3-pro-free` cuesta $0 bajo "uso justo", sin límite publicado ni
+fecha de fin en la documentación (consultada el 2026-12-16). Los términos permiten uso personal no comercial y prohíben
+usar el audio para entrenar modelos que compitan con Fish (un wake word no compite). Sin el encabezado
+`model: s3-pro-free` la API usa `s3-pro`, que es de pago: `fish_test.py` lo manda siempre y se detiene con un 402.
+
+Su biblioteca pública tiene ~160 voces en español latino, la mayoría personajes y personas reales. **Se usaron solo
+voces genéricas** (sin personajes ni personas reales): 16 voces × "Oye, Tessia." / "Oye, Tesia." = 32 clips en ~1 s cada uno.
+
+| Motor | Pasan el filtro de Whisper (§11.11) |
+|---|---|
+| XTTS-v2 (r3) | 67 % |
+| F5-Spanish (r3) | 69 % |
+| **Fish S3 Pro gratis** | **31/32 (97 %)** |
+
+El acento es mexicano o latino neutro, a diferencia de las voces colombianas y venezolanas de OpenSLR.
+
+**Escucha de Emilio**: 15 de 16 voces suenan bien. "Pibble" se entiende pero suena a caricatura; se descarta y se
+evitan las voces animadas o de personaje. **Emilio decidió hacer la ronda 4 con la API de Fish.**
+
+### 11.15 Ronda 4 con Fish Audio (plan aprobado, 2026-12-16; por empezar)
+
+Reemplaza el uso de `record_train.py` por ahora: las grabaciones reales para entrenar (§11.13) quedan como opción si
+Fish no basta. Pasos, en orden:
+
+1. **Más voces** (~100 llamadas): buscar ~50 voces genéricas (mitad mujeres; sin personajes, personas reales ni voces
+   animadas) y armar una página de escucha corta para que Emilio quite las que suenen raro.
+2. **Positivas** (~3,500): "Oye Tessia" con puntuación variada, grafías Tessia/Tesia, velocidad 0.85–1.2 y algunas con
+   etiquetas `<soft>`/`<fast>`. Filtro de Whisper (§11.11). Prueba interna con voces completas apartadas.
+3. **Negativas** (~3,000): familia "oye, te…" (las 40 de la r2, más "oye, te decía", "oye, te sirvo" y "oye, Tesla")
+   y nombres parecidos. El anexo A sigue fuera.
+4. **Entrenar** 2 corridas de cada versión: **r4a** (solo Fish) y **r4b** (Fish + ronda 1). Medir cada modelo y el
+   ensamble; reportar total y uso real (§11.13).
+
+Generación: ~6,600 llamadas en serie (~2 h), siempre con `s3-pro-free`. Si se repiten los 429 se detiene y se avisa;
+se puede repartir en dos días.
+
 ## 12. Conclusiones y recomendación
 
 *Pendiente.*
