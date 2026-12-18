@@ -119,19 +119,14 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   **Mediciones formales de la fase 1 hechas** (2026-12-14): RF-03, RF-04, RF-06 y RF-07 cumplen; fase 1 cerrada sin pendientes.
   El TTFT de Haiku (~1.5 s con thinking) se midió: se queda thinking adaptativo + caché. La latencia del STT no tenía regresión.
 - **Siguientes pasos** (en orden):
-  1. Experimento 02 (wake word "Tessia"), **en curso** en `feature/wakeWordTessia` (2026-12-15): rondas 1 y 2 entrenadas
-     en la Mac (~6 min por modelo) con Piper + Kokoro. **Ninguna cumple**: lo mejor es "Oye Tessia" (68–78 % de detección y
-     2.3–10 falsos despertares por 10 h, contra ≥ 90 % y ≤ 1). En vivo se confunde con "oye, te decía" dicho bajo y despertó
-     sola dos veces. Por decidir: ronda 3 con Piper LibriTTS (~900 voces, fonemas en español), doble verificación con
-     Whisper (necesitaría un ADR) y registrar el puntaje de cada despertar. Puede ir en paralelo a la fase 3.
-     **2026-12-16**: la ronda 3 (voces clonadas con XTTS/F5) salió peor; la variación entre entrenamientos es grande (§11.12).
-     Emilio quiere quedarse con "Oye Tessia". **Siguiente: ronda 4 con Fish Audio S3 Pro gratis** (`s3-pro-free`,
-     llave `FISH_API_KEY`; 97 % de clips buenos en la prueba chica), plan aprobado en §11.15.
-     **2026-12-18**: ronda 4 hecha (§11.16–§11.17, `generate_fish.py`): **r4b_2 con umbral 0.7** da 88 % en uso real
-     (meta 90 %: le falta 1 de 16 tomas) y **0.8 falsos por 10 h** (cumple), pero "petición" dicha de corrido cae a 35 %.
-     Siguiente paso por decidir con Emilio. Propuesta: (1) prueba en vivo de r4b_2 (umbral 0.7) en el agente;
-     (2) mientras, positivas de Fish con petición ("Oye Tessia, ¿qué hora es?") cortadas tras "Tessia" con Whisper;
-     (3) más corridas de r4b para el ensamble; (4) grabaciones reales (§11.13) en reserva.
+  1. **Experimento 02 (wake word) cerrado** (2026-12-18, `docs/experimentos/02-wake-word-tessia.md` §12): el wake word es
+     **"Oye Tessia"**, modelo `oye_tessia_r4b_2` (voces de Fish Audio + Piper/Kokoro) con **umbral 0.7**. Falsos despertares
+     0.8 por 10 h (cumple, era lo que más importaba); detección en uso real 88 % (meta 90 %), aceptada por Emilio para el
+     día a día. En vivo solo "oye, te decía" dicho rápido la despierta. Pendientes, cada uno en su PR:
+     **integrarlo al agente** (`tessia-setup`, tests, SRS RF-06/RNF-03/OBJ-02, ADR-18; revisar los términos de Fish antes
+     de publicar el modelo) y **el comando dicho de corrido llega cortado** (el detector avisa 100–200 ms tarde; guardar
+     ~300 ms de audio y mandarlos al despertar, con prototipo para escuchar). El agente tiene r4b_2 puesto sin commit
+     (`config.py`, `main.py`) desde la prueba en vivo.
   2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.

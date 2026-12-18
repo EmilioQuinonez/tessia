@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | 🔬 En curso (rondas 1 a 4 hechas; la r4 queda a una toma de cumplir en uso real) |
+| Estado | ✅ Completado (2026-12-18): se elige **"Oye Tessia"**, modelo `oye_tessia_r4b_2` con umbral 0.7 |
 | Rama | `feature/wakeWordTessia` (el plan va en `docs/experimento02WakeWord`) |
 | Código | `experiments/wakeword/` |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — micrófono: AirPods Max |
-| Fecha de inicio | 2026-12-14 (plan) |
+| Fecha de inicio | 2026-12-14 (plan) · cierre: 2026-12-18 |
 
 ## 1. Objetivo
 
@@ -598,7 +598,65 @@ puntaje ≥ 0.7): de las 8 que detecta, avisa **100–200 ms tarde**, y en 5 la 
 
 ## 12. Conclusiones y recomendación
 
-*Pendiente.*
+**Decisión (Emilio, 2026-12-18): el wake word de Tessia es "Oye Tessia", con el modelo `oye_tessia_r4b_2` (ronda 4:
+voces de Fish Audio + ronda 1) y umbral 0.7.** Sustituye a "hey jarvis".
+
+### Contra los criterios (§7)
+
+| Criterio | Umbral | `oye_tessia_r4b_2` (0.7) | ¿Cumple? |
+|---|---|---|---|
+| Falsos despertares (§4.3) | ≤ 1 por 10 h | **0.8 por 10 h** (12.8 h) | ✅ |
+| Detección sin música | ≥ 90 % | **88 % en uso real** (14/16 tomas "sola" sin voz baja); 85 % "sola", 35 % "petición" | ❌ por una toma (uso real) |
+| Detección con música | ≥ 90 % | 60 % | ❌ |
+| Frases trampa | ≤ 2 de 50 | 0 de 50 | ✅ |
+| Costo en el agente | ≤ 5 ms (p90) | 1.78 ms, igual que "hey jarvis" | ✅ |
+
+**Se acepta sin cumplir la detección.** Para Emilio, lo que más importaba eran los falsos despertares, y ese objetivo
+se cumple de sobra: 0.8 por 10 h, ninguna frase trampa y, en vivo (§11.18), solo "oye, te decía" dicho rápido la
+despierta. El **88 % en uso real sirve para el día a día**: así la usará (la despierta y luego pide, casi nunca en voz
+baja), y en la prueba en vivo "Oye Tessia" respondió perfecto. La música saldrá de la misma bocina que escucha y la
+cancelación de eco la quitará, así que el 60 % con música de una bocina aparte pesa menos de lo que parece.
+OBJ-02 se reporta como **cumplido en falsos despertares y aceptado con 88 % en detección** (decisión de Emilio).
+
+### Respuestas a las preguntas (§1)
+
+- **¿Voces sintéticas reconocen la voz real de Emilio?** En parte. Con Piper y Kokoro se llegó a 73–78 % y "sola" se
+  quedó fija en 75 %. Las voces de Fish Audio (65 voces con acento mexicano o latino) subieron "sola" a 85 % y el uso
+  real a 88 %. Ninguna voz sintética reproduce la voz baja (las 4 tomas fallan con todos los modelos).
+- **¿"Tessia" sola o "Oye Tessia"?** "Oye Tessia": en la ronda 1 detectó 73 % contra 55 % y tuvo la mitad de falsos
+  despertares (7.8 contra 15.7 por 10 h). Como decía la hipótesis, la frase más larga se confunde menos.
+- **¿Qué umbral?** 0.7 para `r4b_2`: de 0.5 a 0.7 la detección en uso real no cambia (88 %) y los falsos despertares
+  bajan de 3.1 a 0.8 por 10 h. Los puntajes son casi de todo o nada (§11.4).
+- **¿Cuánto tarda entrenar?** ~7 min por modelo en la Mac (aumento, features y 50,000 pasos en CPU), muy por debajo de
+  los 30–60 min estimados. Lo que más tarda son los datos: ~2 h de llamadas a Fish para 6,500 muestras. El modelo pesa
+  205 KB; `salidas/` ocupa ~25 GB (sobre todo los negativos precalculados de openWakeWord).
+- **¿Cuesta lo mismo que "hey jarvis"?** Sí: 1.77–1.78 ms por pedazo de 80 ms.
+
+### Lo que se aprendió
+
+- **La variación entre entrenamientos es grande** (§11.12): con los mismos datos, la detección total cambia 10–13
+  puntos. Hay que entrenar más de una vez y medir cada modelo; una sola corrida no basta para comparar rondas.
+- **Lo que más ayudó fue la variedad de voces reales de TTS comercial** (Fish), no el clonado local (XTTS/F5, peor)
+  ni Piper LibriTTS (no pronuncia bien el español).
+- **Las negativas "oye, te…" fueron clave** (ronda 2) para los falsos despertares en vivo.
+- **Los datos sintéticos aislados ("Oye Tessia." con silencio al final) bajan la detección dicha de corrido** con la
+  petición (35 % contra 90 % de la r2).
+
+### Desviaciones del plan
+
+- La ronda 4 usó **Fish Audio** (nube), no previsto en §9: solo salió el texto de las frases, nunca la voz de Emilio,
+  con el modelo gratis (`s3-pro-free`, $0). Sus términos permiten uso personal no comercial y prohíben entrenar modelos
+  que compitan con Fish; un wake word no compite. **Antes de publicar el modelo** (por ejemplo, en un release del repo)
+  hay que revisar esos términos junto con la licencia de los negativos precalculados (§9).
+- El audio largo fue habla leída pública en vez de podcasts y TV (§11.5): probablemente subestima lo que pasa en casa.
+
+### Pendientes para la integración (fuera del experimento)
+
+1. **PR de integración** (§10): `oye_tessia_r4b_2` y umbral 0.7 en el agente, cómo lo obtiene `tessia-setup` (`models/`
+   está fuera de git), tests, y actualizar el SRS (RF-06, RNF-03, OBJ-02), la arquitectura (ADR-18) y `CLAUDE.md`.
+2. **El comando dicho de corrido llega cortado** (§11.18): guardar los últimos ~300 ms de audio y mandarlos al
+   despertar. Es un cambio del agente: va en su propia rama, con un prototipo para escuchar antes de decidir los ms.
+3. Revisar la detección con las voces de la familia en la fase 4 (fuera de alcance, §1).
 
 ## Anexo A — Frases trampa
 
@@ -683,5 +741,6 @@ Las frases que hablan *de* Tessia ("le pregunté a Tessia") no se incluyen: ahí
 | 2026-12-15 | Rondas 1 y 2: entorno, datos, entrenamiento, grabaciones, audio largo y prueba en vivo. Ninguna cumple; se proponen la ronda 3 (más voces) y la doble verificación. |
 | 2026-12-16 | Ronda 3 (voces clonadas), variación entre entrenamientos, prueba chica con Fish Audio y plan de la ronda 4. |
 | 2026-12-17 | Ronda 4, paso 1: 50 voces nuevas de Fish; se quedan todas. |
+| 2026-12-18 | **Cierre**: se elige "Oye Tessia" con `oye_tessia_r4b_2` (umbral 0.7). Cumple los falsos despertares (0.8 por 10 h); la detección en uso real (88 %) se acepta para el día a día. |
 | 2026-12-18 | Prueba en vivo de r4b_2: despierta bien y solo falla con "oye, te decía" rápido; el comando de corrido llega cortado (100–200 ms de retraso del detector). |
 | 2026-12-18 | Ronda 4, pasos 2 a 4: datos de Fish, 4 modelos y evaluación. r4b_2 (umbral 0.7): uso real 88 %, 0.8 falsos por 10 h; petición se cae. |
