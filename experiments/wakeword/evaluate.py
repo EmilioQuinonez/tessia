@@ -46,6 +46,9 @@ MODELOS = {
     "tessia": AQUI / "salidas" / "entrenamiento" / "tessia.onnx",
     "oye_tessia": AQUI / "salidas" / "entrenamiento" / "oye_tessia.onnx",
     "oye_tessia_r2": AQUI / "salidas" / "entrenamiento" / "oye_tessia_r2.onnx",
+    "oye_tessia_r3": AQUI / "salidas" / "entrenamiento" / "oye_tessia_r3.onnx",
+    "oye_tessia_r2b": AQUI / "salidas" / "entrenamiento" / "oye_tessia_r2b.onnx",
+    "oye_tessia_r3b": AQUI / "salidas" / "entrenamiento" / "oye_tessia_r3b.onnx",
     "hey_jarvis": OWW / "hey_jarvis_v0.1.onnx",
 }
 MODELOS = {k: v for k, v in MODELOS.items() if v.exists()}  # una ronda aún sin entrenar se omite
@@ -175,7 +178,7 @@ def main() -> None:
     for clave in DETECTAN:
         celdas = []
         for c in CONJUNTOS:
-            carpeta = GRABACIONES / re.sub(r"_r\d+$", "", clave) / c  # las rondas usan las mismas grabaciones
+            carpeta = GRABACIONES / re.sub(r"_r\d+b?$", "", clave) / c  # las rondas usan las mismas grabaciones
             m = maximos(modelo, carpeta)[nombres[clave]] if carpeta.exists() else np.zeros(0)
             deteccion.setdefault(clave, {})[c] = m.tolist()
             celdas.append(pct(m, u))

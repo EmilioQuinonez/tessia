@@ -1,0 +1,40 @@
+# Segundo entrenamiento de oye_tessia_r3 (§11.12): mismos datos y configuración; solo cambia el azar.
+# Experimento 02, ronda 3 (§11.10): igual que oye_tessia_r2.yml, pero la mitad de las positivas son voces
+# clonadas en español (XTTS-v2 y F5-TTS, generate_cloned.py) y la otra mitad las de la ronda 1.
+# Los valores salen del ejemplo oficial de openWakeWord (custom_model.yml); se ajustan en las rondas
+# y cada cambio se anota en docs/experimentos/02-wake-word-tessia.md §11.
+# Rutas relativas a experiments/wakeword/ (correr desde ahí con train.sh).
+
+model_name: "oye_tessia_r3b"
+target_phrase: ["Oye Tessia"]   # solo informativo: las muestras ya existen en salidas/clips/
+custom_negative_phrases: []
+output_dir: "salidas/entrenamiento"
+piper_sample_generator_path: "train_config/stub"
+
+# Cantidades (las de generate_clips.py)
+n_samples: 5000         # solo lo usa --generate_clips (no se usa); las negativas son las de NEG en train.sh
+n_samples_val: 1000
+tts_batch_size: 1          # no se usa
+
+# Aumento de datos: ruido de fondo de AudioSet y reverberación de cuartos del MIT
+rir_paths: ["salidas/datos/mit_rirs/16khz"]
+background_paths: ["salidas/datos/fondo"]
+background_paths_duplication_rate: [1]
+augmentation_rounds: 1
+augmentation_batch_size: 16
+
+# Negativos precalculados (~2,000 h de ACAV100M) y validación de falsos positivos por hora
+feature_data_files:
+  ACAV100M_sample: "salidas/datos/openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
+false_positive_validation_data_path: "salidas/datos/validation_set_features.npy"
+batch_n_per_class:
+  ACAV100M_sample: 1024
+  adversarial_negative: 50
+  positive: 50
+
+# Modelo
+model_type: "dnn"
+layer_size: 32
+steps: 50000
+max_negative_weight: 1500
+target_false_positives_per_hour: 0.2
