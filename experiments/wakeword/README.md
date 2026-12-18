@@ -23,7 +23,7 @@ Desde esta carpeta (`experiments/wakeword/`):
 .venv/bin/pip install -r requirements.lock.txt   # versiones exactas probadas
 ```
 
-No usa APIs de pago, así que no hay `.env`.
+No usa APIs de pago. Fish Audio (ronda 4) se usa con su modelo gratis y lee `FISH_API_KEY` del `.env` de la raíz.
 
 ### Detalles de compatibilidad (2026-12-14)
 
@@ -48,6 +48,7 @@ No usa APIs de pago, así que no hay `.env`.
 | Entrenar | `./train.sh tessia` · `./train.sh oye_tessia` · `POS=oye_tessia NEG=negativos_r2 ./train.sh oye_tessia_r2` | ~6–7 min |
 | Grabar pruebas con voz real | `.venv/bin/python record.py` (170 tomas en `recordings/exp02/`) | ~25 min |
 | Grabar tomas para entrenar (ronda 4) | `.venv/bin/python record_train.py` (210 tomas en `recordings/exp02_entrenamiento/emilio/`; familia: `--persona <nombre> --corta`, 40 tomas) | ~30–40 min (familia ~6) |
+| Voces de Fish (ronda 4, paso 1) | `python3 generate_fish.py muestras` → `../voz/.venv/bin/python generate_fish.py filtrar` → `python3 generate_fish.py html` (llave `FISH_API_KEY` en el `.env` de la raíz; modelo gratis) | ~5 min |
 | Audio largo para falsos despertares | `.venv/bin/python prepare_eval_audio.py` (12.8 h) | ~5 min |
 | Evaluar | `.venv/bin/python evaluate.py` (`--sin-largo` para solo grabaciones) | ~25 min la primera vez; luego usa caché |
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import socket
 import sys
 import time
 import urllib.error
@@ -55,6 +56,11 @@ def pedir(metodo: str, ruta: str, cuerpo: dict | None = None) -> bytes:
                 time.sleep(2 ** (intento + 1))
                 continue
             sys.exit(f"HTTP {e.code}: {e.read()[:300]!r}")
+        except (TimeoutError, socket.timeout, urllib.error.URLError) as e:  # a veces una llamada se queda colgada
+            if intento < 4:
+                print(f"  sin respuesta ({e}); reintento")
+                continue
+            raise
     raise RuntimeError("sin respuesta")
 
 
