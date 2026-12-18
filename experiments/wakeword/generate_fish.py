@@ -5,19 +5,39 @@ Paso 1 (este script por ahora): 50 voces genéricas nuevas de la biblioteca púb
 animadas), más las 15 que Emilio aprobó en la prueba chica (§11.14). Cada voz nueva dice "Oye, Tessia." y
 "Oye, Tesia."; Whisper las transcribe y una página de escucha permite marcar las que hay que quitar.
 
+Paso 3: ~3,000 negativas con las mismas voces y la misma separación: ~60 % la familia "oye, te…" (las 40 de la
+ronda 2 más "oye, te decía", "oye, te sirvo" y "oye, Tesla", §11.13) y ~40 % nombres y palabras parecidas (las de la
+ronda 1). Las frases del anexo A siguen fuera: solo miden. El filtro tira las negativas que Whisper oye como
+"Oye Tessia".
+
+Paso 2: ~3,500 positivas con las 65 voces: "Oye Tessia" con puntuación variada, grafías Tessia/Tesia, velocidad
+0.85–1.2 y algunas con `<soft>`/`<fast>`. 10 voces completas (5 y 5, semilla fija) quedan solo para la prueba interna.
+Cada llamada da un audio distinto aunque la petición sea igual, así que repetir voz y texto sí aporta variedad.
+
 Usa `pedir()` de `fish_test.py`: siempre con el modelo `s3-pro-free` ($0) y se detiene ante un 402.
 
 Uso (desde experiments/wakeword/):
-    python3 generate_fish.py muestras             # 2 clips por voz nueva → salidas/fish_r4/muestras/
-    ../voz/.venv/bin/python generate_fish.py filtrar   # mlx-whisper → salidas/fish_r4/muestras/filtro.tsv
-    python3 generate_fish.py html                 # → salidas/fish_r4/escuchar.html
+    python3 generate_fish.py muestras                     # paso 1: 2 clips por voz nueva → salidas/fish_r4/muestras/
+    ../voz/.venv/bin/python generate_fish.py filtrar muestras  # mlx-whisper → <carpeta>/filtro.tsv
+    python3 generate_fish.py html                         # → salidas/fish_r4/escuchar.html
+    python3 generate_fish.py positivas --n 3500           # paso 2 → salidas/fish_r4/positivas/{train,test}/
+    ../voz/.venv/bin/python generate_fish.py filtrar positivas
+    ../voz/.venv/bin/python generate_fish.py negativas --n 3000  # paso 3 (importa las listas de generate_clips.py)
+    ../voz/.venv/bin/python generate_fish.py filtrar negativas
+    ../voz/.venv/bin/python generate_fish.py armar        # paso 4 → salidas/clips/{oye_tessia_r4a,oye_tessia_r4b,negativos_r4}
+    POS=oye_tessia_r4a NEG=negativos_r4 ./train.sh oye_tessia_r4a   # y r4a_2, r4b, r4b_2
+
+Paso 4: se convierten a 16 kHz sin silencios (como generate_clips.py) solo las que pasaron el filtro.
+- `oye_tessia_r4a`: solo Fish.
+- `oye_tessia_r4b`: todas las de Fish más la ronda 1 (Piper/Kokoro) hasta 5,000 en train, como la r3; test: Fish + 500.
+- `negativos_r4`: las de la ronda 2 (`negativos_r2`) más las de Fish.
 """
 
 from __future__ import annotations
 
 import argparse
 import html
-import json
+import random
 import re
 import sys
 import time
@@ -103,6 +123,22 @@ VOCES_NUEVAS = [
     ("f65337a3d7914d8889e5c7f64c8bbb6f", "hombre", "Hombre regio"),
 ]
 
+VOCES = VOCES_PRUEBA + VOCES_NUEVAS
+SEMILLA = 2026
+VOCES_TEST_POR_GENERO = 5
+
+# Paso 2. El wake word va al final del clip: openWakeWord aprende a dispararse cuando termina.
+# La coma final imita "Oye Tessia, …" dicho de corrido antes de la petición.
+PLANTILLAS_POS = ["Oye, {g}.", "Oye {g}.", "¡Oye, {g}!", "¡Oye {g}!", "¿Oye, {g}?", "Oye, {g}...", "Oye, {g},"]
+GRAFIAS_POS = [("Tessia", 0.6), ("Tesia", 0.4)]
+VELOCIDAD = (0.85, 1.2)
+ETIQUETAS = [("soft", 0.15), ("fast", 0.10)]  # el resto (75 %) sin etiqueta
+
+# Paso 3. Se dejaron fuera en la ronda 2 para volver a probarlas en vivo; ahora son negativas (§11.13).
+NEG_NUEVAS = ["Oye, te decía.", "Oye, te decía que no.", "Oye, te sirvo más.", "Oye, ¿te sirvo?", "Oye, Tesla.",
+              "Oye, mi Tesla."]
+PROP_OYE_TE = 0.6
+
 # Mismo criterio que la ronda 3 (§11.11): "Oye, Tesia" como lo puede escribir Whisper, sin espacios ni puntuación.
 RE_OYE_TESIA = re.compile(r"(o[iyj]e|olle)te{1,2}[szcx]{1,2}[ií]a")
 DURACION_MAX = 2.5  # segundos, ya sin silencios
@@ -111,6 +147,165 @@ DURACION_MAX = 2.5  # segundos, ya sin silencios
 def acepta(texto: str, duracion: float) -> bool:
     normal = re.sub(r"[^a-záéíóúñ]", "", texto.lower())
     return duracion <= DURACION_MAX and bool(RE_OYE_TESIA.search(normal))
+
+
+def acepta_negativa(texto: str) -> bool:
+    """Una negativa que Whisper oye como "Oye Tessia" confundiría al modelo: se tira."""
+    return not RE_OYE_TESIA.search(re.sub(r"[^a-záéíóúñ]", "", texto.lower()))
+
+
+def voces_test() -> set[str]:
+    """10 voces completas (5 de mujer y 5 de hombre) que solo se usan en la prueba interna."""
+    rng = random.Random(SEMILLA)
+    test = set()
+    for genero in ("mujer", "hombre"):
+        ids = sorted(v[0] for v in VOCES if v[1] == genero)
+        test.update(rng.sample(ids, VOCES_TEST_POR_GENERO))
+    return test
+
+
+def tts(vid: str, texto: str, velocidad: float | None = None) -> bytes:
+    cuerpo = {"text": texto, "reference_id": vid, "format": "wav", "sample_rate": 44100, "language": "es-MX",
+              "latency": "normal"}
+    if velocidad is not None:
+        cuerpo["prosody"] = {"speed": round(velocidad, 3)}
+    return pedir("POST", "/v1/tts", cuerpo)
+
+
+def elegir(rng: random.Random, opciones: list[tuple[str, float]]) -> str | None:
+    x = rng.random()
+    for valor, p in opciones:
+        if x < p:
+            return valor
+        x -= p
+    return None
+
+
+def plan_positivas(n: int) -> list[tuple[str, str, str, float, str]]:
+    """[(split, archivo, id de voz, velocidad, texto)], el mismo para la misma n (se puede reanudar)."""
+    rng = random.Random(SEMILLA)
+    test = voces_test()
+    plan = []
+    for i in range(n):
+        vid = VOCES[i % len(VOCES)][0]
+        texto = rng.choice(PLANTILLAS_POS).format(g=elegir(rng, GRAFIAS_POS))
+        etiqueta = elegir(rng, ETIQUETAS)
+        if etiqueta:
+            texto = f"<{etiqueta}>{texto}</{etiqueta}>"
+        velocidad = rng.uniform(*VELOCIDAD)
+        split = "test" if vid in test else "train"
+        plan.append((split, f"{i:05d}_{vid[:8]}.wav", vid, velocidad, texto))
+    return plan
+
+
+def frases_negativas() -> tuple[list[str], list[str]]:
+    from generate_clips import TEXTOS as TEXTOS_R1  # necesita scipy: correr con ../voz/.venv
+
+    oye_te = TEXTOS_R1["negativos_oye_te"] + NEG_NUEVAS
+    parecidas = TEXTOS_R1["negativos"]
+    doc = (AQUI.parents[1] / "docs" / "experimentos" / "02-wake-word-tessia.md").read_text(encoding="utf-8")
+    anexo = doc.split("## Anexo A", 1)[1].split("## Historial", 1)[0]
+    trampa = {re.sub(r"[^a-záéíóúñ ]", "", f.lower()).strip() for f in re.findall(r"^\| \d+ \| (.+?) \|", anexo, re.MULTILINE)}
+    repetidas = [f for f in oye_te + parecidas if re.sub(r"[^a-záéíóúñ ]", "", f.lower()).strip() in trampa]
+    if repetidas:
+        sys.exit(f"Estas negativas están en el anexo A (solo miden): {repetidas}")
+    return oye_te, parecidas
+
+
+def plan_negativas(n: int) -> list[tuple[str, str, str, float, str]]:
+    rng = random.Random(SEMILLA + 1)
+    test = voces_test()
+    oye_te, parecidas = frases_negativas()
+    plan = []
+    for i in range(n):
+        vid = VOCES[i % len(VOCES)][0]
+        texto = rng.choice(oye_te if rng.random() < PROP_OYE_TE else parecidas)
+        etiqueta = elegir(rng, ETIQUETAS)
+        if etiqueta:
+            texto = f"<{etiqueta}>{texto}</{etiqueta}>"
+        split = "test" if vid in test else "train"
+        plan.append((split, f"{i:05d}_{vid[:8]}.wav", vid, rng.uniform(*VELOCIDAD), texto))
+    return plan
+
+
+def generar(conjunto: str, n: int, si: bool) -> None:
+    carpeta = SALIDA / conjunto
+    plan = (plan_positivas if conjunto == "positivas" else plan_negativas)(n)
+    filas = [f"{s}/{a}\t{vid}\t{v:.3f}\t{tx}" for s, a, vid, v, tx in plan]
+    pendientes = [p for p in plan if not (carpeta / p[0] / p[1]).exists()]
+    entrenamiento = sum(p[0] == "train" for p in plan)
+    caracteres = sum(len(p[4]) for p in pendientes)
+    print(f"{n} {conjunto}: {entrenamiento} de entrenamiento y {n - entrenamiento} de prueba interna "
+          f"({len(voces_test())} voces apartadas).")
+    print(f"{len(pendientes)} llamadas pendientes ({caracteres} caracteres) con {MODELO_GRATIS}: costo $0 (uso justo).")
+    if not pendientes:
+        return
+    if not si and input("¿Continuar? [s/N] ").strip().lower() != "s":
+        sys.exit("Cancelado.")
+    for split in ("train", "test"):
+        (carpeta / split).mkdir(parents=True, exist_ok=True)
+    (carpeta / "plan.tsv").write_text("\n".join(filas) + "\n", encoding="utf-8")
+    inicio = time.time()
+    for k, (split, archivo, vid, velocidad, texto) in enumerate(pendientes, 1):
+        (carpeta / split / archivo).write_bytes(tts(vid, texto, velocidad))
+        if k % 50 == 0 or k == len(pendientes):
+            ritmo = (time.time() - inicio) / k
+            print(f"  {k}/{len(pendientes)}  {ritmo:.1f} s por llamada, faltan ~{ritmo * (len(pendientes) - k) / 60:.0f} min",
+                  flush=True)
+
+
+def enlazar(origenes: list[Path], destino: Path) -> None:
+    destino.mkdir(parents=True, exist_ok=True)
+    for wav in origenes:
+        (destino / wav.name).symlink_to(wav.resolve())
+
+
+def convertir(conjunto: str) -> dict[str, list[Path]]:
+    """Las que pasaron el filtro → salidas/clips/fish_<conjunto>/{train,test}/ a 16 kHz, sin silencios."""
+    import numpy as np
+    import soundfile as sf
+
+    from generate_clips import SAMPLE_RATE, a_16k, recortar_silencio
+
+    rng = random.Random(SEMILLA + 2)
+    origen = SALIDA / conjunto
+    destino = AQUI / "salidas" / "clips" / f"fish_{conjunto}"
+    buenas = [ln.split("\t")[0] for ln in (origen / "filtro.tsv").read_text(encoding="utf-8").splitlines()
+              if ln.split("\t")[1] == "ok"]
+    resultado: dict[str, list[Path]] = {"train": [], "test": []}
+    for nombre in buenas:
+        split = nombre.split("/")[0]
+        salida = destino / nombre
+        if not salida.exists():
+            salida.parent.mkdir(parents=True, exist_ok=True)
+            audio, sr = sf.read(origen / nombre, dtype="float32", always_2d=True)
+            audio = recortar_silencio(a_16k(audio.mean(axis=1), sr))
+            audio = audio / max(float(np.abs(audio).max()), 1e-6) * rng.uniform(0.3, 0.9)  # volumen variado
+            sf.write(salida, audio, SAMPLE_RATE, subtype="PCM_16")
+        resultado[split].append(salida)
+    print(f"fish_{conjunto}: {len(resultado['train'])} train, {len(resultado['test'])} test")
+    return resultado
+
+
+def armar() -> None:
+    import shutil
+
+    clips = AQUI / "salidas" / "clips"
+    rng = random.Random(SEMILLA + 3)
+    pos, neg = convertir("positivas"), convertir("negativas")
+    for nombre in ("oye_tessia_r4a", "oye_tessia_r4b", "negativos_r4"):
+        if (clips / nombre).exists():
+            shutil.rmtree(clips / nombre)
+    for split in ("train", "test"):
+        enlazar(pos[split], clips / "oye_tessia_r4a" / split)
+        r1 = sorted((clips / "oye_tessia" / split).glob("*.wav"))
+        rng.shuffle(r1)
+        r1 = r1[: max(0, 5000 - len(pos[split]))] if split == "train" else r1[:500]
+        enlazar(pos[split] + r1, clips / "oye_tessia_r4b" / split)
+        r2 = sorted((clips / "negativos_r2" / split).glob("*.wav"))
+        enlazar(neg[split] + r2, clips / "negativos_r4" / split)
+        print(f"{split}: r4a {len(pos[split])} · r4b {len(pos[split])} + {len(r1)} ronda 1 · "
+              f"negativos_r4 {len(neg[split])} Fish + {len(r2)} ronda 2")
 
 
 def muestras(si: bool) -> None:
@@ -124,30 +319,35 @@ def muestras(si: bool) -> None:
     MUESTRAS.mkdir(parents=True, exist_ok=True)
     for (vid, _, titulo), clave in pendientes:
         inicio = time.time()
-        audio = pedir("POST", "/v1/tts", {"text": TEXTOS[clave], "reference_id": vid, "format": "wav",
-                                         "sample_rate": 44100, "language": "es-MX", "latency": "normal"})
+        audio = tts(vid, TEXTOS[clave])
         (MUESTRAS / f"{vid}_{clave}.wav").write_bytes(audio)
         print(f"  {titulo} · {clave}  {time.time() - inicio:.1f} s")
 
 
-def filtrar() -> None:
+def filtrar(conjunto: str) -> None:
     import mlx_whisper
     import numpy as np
     import soundfile as sf
 
+    carpeta = SALIDA / conjunto
     modelo = "mlx-community/whisper-large-v3-turbo"
     filas = []
-    for wav in sorted(MUESTRAS.glob("*.wav")):
+    wavs = sorted(carpeta.rglob("*.wav"))
+    for k, wav in enumerate(wavs, 1):
+        if k % 250 == 0:
+            print(f"  {k}/{len(wavs)}", flush=True)
         audio, sr = sf.read(wav, dtype="float32", always_2d=True)
         audio = audio.mean(axis=1)
         umbral = np.abs(audio).max() * 10 ** (-35 / 20)  # como recortar_silencio de generate_clips.py
         sonido = np.flatnonzero(np.abs(audio) > umbral)
         duracion = (sonido[-1] - sonido[0]) / sr if sonido.size else 0.0
         texto = mlx_whisper.transcribe(str(wav), path_or_hf_repo=modelo, language="es")["text"].strip()
-        filas.append(f"{wav.name}\t{'ok' if acepta(texto, duracion) else 'mal'}\t{duracion:.2f}\t{texto}")
-    (MUESTRAS / "filtro.tsv").write_text("\n".join(filas) + "\n", encoding="utf-8")
+        nombre = wav.relative_to(carpeta).as_posix()
+        ok = acepta_negativa(texto) if conjunto == "negativas" else acepta(texto, duracion)
+        filas.append(f"{nombre}\t{'ok' if ok else 'mal'}\t{duracion:.2f}\t{texto}")
+    (carpeta / "filtro.tsv").write_text("\n".join(filas) + "\n", encoding="utf-8")
     buenas = sum("\tok\t" in f for f in filas)
-    print(f"{buenas}/{len(filas)} pasan el filtro → {MUESTRAS / 'filtro.tsv'}")
+    print(f"{buenas}/{len(filas)} pasan el filtro → {carpeta / 'filtro.tsv'}")
 
 
 def pagina() -> None:
@@ -192,10 +392,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("muestras").add_argument("--si", action="store_true", help="no pedir confirmación")
-    sub.add_parser("filtrar")
+    sub.add_parser("filtrar").add_argument("conjunto", choices=["muestras", "positivas", "negativas"])
     sub.add_parser("html")
+    sub.add_parser("armar")
+    for conjunto, n in (("positivas", 3500), ("negativas", 3000)):
+        gen = sub.add_parser(conjunto)
+        gen.add_argument("--n", type=int, default=n)
+        gen.add_argument("--si", action="store_true", help="no pedir confirmación")
     args = parser.parse_args()
-    {"muestras": lambda: muestras(args.si), "filtrar": filtrar, "html": pagina}[args.cmd]()
+    acciones = {"muestras": lambda: muestras(args.si), "filtrar": lambda: filtrar(args.conjunto), "html": pagina, "armar": armar,
+                "positivas": lambda: generar("positivas", args.n, args.si),
+                "negativas": lambda: generar("negativas", args.n, args.si)}
+    acciones[args.cmd]()
 
 
 if __name__ == "__main__":

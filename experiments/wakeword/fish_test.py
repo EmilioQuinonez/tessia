@@ -47,7 +47,7 @@ def pedir(metodo: str, ruta: str, cuerpo: dict | None = None) -> bytes:
         datos = json.dumps(cuerpo).encode()
     for intento in range(5):
         try:
-            with urllib.request.urlopen(urllib.request.Request(API + ruta, datos, encabezados, method=metodo), timeout=120) as r:
+            with urllib.request.urlopen(urllib.request.Request(API + ruta, datos, encabezados, method=metodo), timeout=30) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 402:
