@@ -27,9 +27,11 @@ STT_MODEL = "mlx-community/whisper-large-v3-turbo"
 TTS_MODEL_ELEVENLABS = "eleven_v4_turbo"
 KOKORO_VOICE = "ef_dora"
 
-# Wake word (fase 1: modelo preentrenado; el experimento 02 entrenará "Tessia")
-WAKE_WORD_MODELS_DIR = REPO_ROOT / "models" / "openwakeword"
-WAKE_WORD_MODEL = "hey_jarvis_v0.1"
+# Wake word "Oye Tessia" (experimento 02, §12). El modelo vive en el repo con licencia CC BY-NC-SA 4.0
+# (assets/LICENSE-oye_tessia.md); los modelos base de openWakeWord los descarga `tessia-setup`.
+WAKE_WORD_MODEL_PATH = Path(__file__).resolve().parent / "assets" / "oye_tessia_r4b_2.onnx"
+WAKE_WORD_FEATURES_DIR = REPO_ROOT / "models" / "openwakeword"
+WAKE_WORD_THRESHOLD = 0.7  # de 0.5 a 0.7 la detección no cambia y los falsos despertares bajan de 3.1 a 0.8 por 10 h
 
 # Silencio mínimo del VAD antes de cerrar el turno (ADR-13)
 VAD_MIN_SILENCE_S = 0.55

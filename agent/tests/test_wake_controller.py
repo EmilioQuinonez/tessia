@@ -16,7 +16,7 @@ from tessia.wake_word import WakeWordDetector, WakeWordGate
 
 class FakeModel:
     def predict(self, x):
-        return {"hey_jarvis": 0.0}
+        return {"oye_tessia_r4b_2": 0.0}
 
     def reset(self):
         pass
@@ -201,7 +201,7 @@ def quick_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_silence_after_wake_word_gets_a_recorded_greeting(tmp_path: Path, played_frames, quick_greeting):
-    """RF-41: «hey jarvis» y nada más → bienvenida grabada, sin LLM."""
+    """RF-41: «Oye Tessia» y nada más → bienvenida grabada, sin LLM."""
     write_wav(GREETINGS.audio_path(tmp_path, 0), b"\x00\x00" * 2400, 24_000)
     controller, session = make(tmp_path)
 
@@ -214,7 +214,7 @@ async def test_silence_after_wake_word_gets_a_recorded_greeting(tmp_path: Path, 
 
 
 async def test_no_greeting_if_user_starts_talking(tmp_path: Path, played_frames, quick_greeting):
-    """«Hey jarvis, ¿qué hora es?» de corrido: no se encima el saludo."""
+    """«Oye Tessia, ¿qué hora es?» de corrido: no se encima el saludo."""
     controller, session = make(tmp_path)
     controller.attach()
 

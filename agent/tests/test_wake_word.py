@@ -7,8 +7,8 @@ import pytest
 from livekit import rtc
 from livekit.agents.voice.io import AudioInput
 
-from tessia.config import WAKE_WORD_MODEL, WAKE_WORD_MODELS_DIR
-from tessia.wake_word import OWW_CHUNK_SAMPLES, WakeWordDetector, WakeWordGate, load_model
+from tessia.config import WAKE_WORD_FEATURES_DIR, WAKE_WORD_MODEL_PATH, WAKE_WORD_THRESHOLD
+from tessia.wake_word import FEATURE_MODEL_FILES, OWW_CHUNK_SAMPLES, WakeWordDetector, WakeWordGate, load_model
 
 
 def voice_frame(sample_rate: int = 48_000, ms: int = 10, value: int = 1000) -> rtc.AudioFrame:
@@ -26,7 +26,7 @@ class FakeModel:
     def predict(self, x: np.ndarray) -> dict[str, float]:
         self.chunks.append(x)
         hit = self.detect_on_chunk is not None and len(self.chunks) == self.detect_on_chunk
-        return {"hey_jarvis": 0.9 if hit else 0.01}
+        return {"oye_tessia_r4b_2": 0.9 if hit else 0.01}
 
     def reset(self) -> None:
         self.resets += 1
@@ -129,17 +129,33 @@ async def test_gate_does_not_run_detector_while_listening():
     assert not any(is_silent(f) for f in out)
 
 
-def test_missing_model_explains_how_to_get_it(tmp_path: Path):
+def test_oye_tessia_model_ships_with_the_repo():
+    """El modelo vive en git (no lo descarga `tessia-setup`); si `.gitignore` lo excluyera, CI lo notaría."""
+    assert WAKE_WORD_MODEL_PATH.name == "oye_tessia_r4b_2.onnx"
+    assert WAKE_WORD_MODEL_PATH.stat().st_size > 100_000
+    assert (WAKE_WORD_MODEL_PATH.parent / "LICENSE-oye_tessia.md").exists()
+
+
+def test_threshold_is_the_one_chosen_in_experiment_02():
+    assert WAKE_WORD_THRESHOLD == 0.7
+
+
+def test_missing_feature_models_explain_how_to_get_them(tmp_path: Path):
     with pytest.raises(FileNotFoundError, match="tessia-setup"):
-        load_model(tmp_path, WAKE_WORD_MODEL)
+        load_model(WAKE_WORD_MODEL_PATH, tmp_path)
+
+
+def test_missing_wake_word_model_is_reported(tmp_path: Path):
+    with pytest.raises(FileNotFoundError, match="wake word"):
+        load_model(tmp_path / "no_existe.onnx", WAKE_WORD_FEATURES_DIR)
 
 
 @pytest.mark.skipif(
-    not (WAKE_WORD_MODELS_DIR / f"{WAKE_WORD_MODEL}.onnx").exists(),
-    reason="modelos de openWakeWord no descargados (uv run tessia-setup)",
+    not all((WAKE_WORD_FEATURES_DIR / name).exists() for name in FEATURE_MODEL_FILES),
+    reason="modelos base de openWakeWord no descargados (uv run tessia-setup)",
 )
 def test_real_model_ignores_silence():
-    detector = WakeWordDetector(load_model(WAKE_WORD_MODELS_DIR, WAKE_WORD_MODEL))
+    detector = WakeWordDetector(load_model(WAKE_WORD_MODEL_PATH, WAKE_WORD_FEATURES_DIR), threshold=WAKE_WORD_THRESHOLD)
 
     detections = [detector.process(rtc.AudioFrame.create(16_000, 1, 1280)) for _ in range(25)]
 

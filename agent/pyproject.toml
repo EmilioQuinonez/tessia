@@ -38,6 +38,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tessia"]
+# El modelo del wake word coincide con `*.onnx` del .gitignore; sin esto hatch lo dejaría fuera
+artifacts = ["src/tessia/assets/*.onnx"]
 
 [tool.ruff]
 line-length = 120

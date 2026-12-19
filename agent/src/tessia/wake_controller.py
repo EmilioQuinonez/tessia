@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 TICK_INTERVAL_S = 0.1
 # Si después del wake word nadie habla en este tiempo, Tessia saluda (RF-41).
-# Antes se encimaría con «hey jarvis, ¿qué hora es?», que se dice de corrido.
+# Antes se encimaría con «Oye Tessia, ¿qué hora es?», que se dice de corrido.
 GREETING_DELAY_S = 1.5
 
 
@@ -82,7 +82,7 @@ class WakeController:
         self._session.on("user_state_changed", self._on_user_state)
         self._session.on("agent_state_changed", self._on_agent_state)
         self._ticker = asyncio.create_task(self._tick_loop(), name="tessia-wake-window")
-        logger.info("Esperando el wake word («hey jarvis», pronunciado en inglés)")
+        logger.info("Esperando el wake word («Oye Tessia»)")
 
     def _ensure_gate(self) -> bool:
         """Pone el filtro si la entrada de audio no lo tiene. Regresa False si no hay entrada de audio.

@@ -5,7 +5,7 @@ se analiza aquí mismo para buscar el wake word y a LiveKit le llega **silencio*
 y los servicios en la nube nunca reciben ese audio. Se manda silencio en lugar de no mandar nada
 para que los tiempos internos de LiveKit sigan corriendo normal.
 
-Fase 1: modelo preentrenado "hey jarvis" (se pronuncia en inglés). El experimento 02 entrenará "Tessia".
+El wake word es "Oye Tessia", entrenado en el experimento 02 (antes, en la fase 1, "hey jarvis").
 """
 
 from __future__ import annotations
@@ -35,16 +35,22 @@ class WakeWordModel(Protocol):
     def reset(self) -> None: ...
 
 
-def load_model(models_dir: Path, wake_word: str) -> Model:
-    """Carga el modelo ONNX desde `models/openwakeword/` (lo descarga `uv run tessia-setup`)."""
-    model_path = models_dir / f"{wake_word}.onnx"
+FEATURE_MODEL_FILES = ("melspectrogram.onnx", "embedding_model.onnx")
+
+
+def load_model(model_path: Path, features_dir: Path) -> Model:
+    """Carga el wake word (ONNX) y los modelos base de openWakeWord (los descarga `uv run tessia-setup`)."""
     if not model_path.exists():
-        raise FileNotFoundError(f"No está el modelo del wake word ({model_path}). Corre: uv run tessia-setup")
+        raise FileNotFoundError(f"No está el modelo del wake word ({model_path})")
+    missing = [name for name in FEATURE_MODEL_FILES if not (features_dir / name).exists()]
+    if missing:
+        names = ", ".join(missing)
+        raise FileNotFoundError(f"Faltan modelos base de openWakeWord ({names}). Corre: uv run tessia-setup")
     return Model(
-        wakeword_models=[str(models_dir / f"{wake_word}.onnx")],
+        wakeword_models=[str(model_path)],
         inference_framework="onnx",
-        melspec_model_path=str(models_dir / "melspectrogram.onnx"),
-        embedding_model_path=str(models_dir / "embedding_model.onnx"),
+        melspec_model_path=str(features_dir / "melspectrogram.onnx"),
+        embedding_model_path=str(features_dir / "embedding_model.onnx"),
     )
 
 
@@ -82,7 +88,7 @@ class WakeWordDetector:
             if max(scores.values(), default=0.0) >= self._threshold:
                 detected = True
         if detected:
-            self.reset()  # para que el mismo "hey jarvis" no vuelva a detectarse
+            self.reset()  # para que el mismo "Oye Tessia" no vuelva a detectarse
         return detected
 
     def reset(self) -> None:
