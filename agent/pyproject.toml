@@ -16,6 +16,7 @@ dependencies = [
     "scipy>=1.17",
     "python-dotenv>=1.2",
     "openwakeword>=0.6.0",
+    "livekit-plugins-fishaudio~=1.9.6",
 ]
 
 [project.scripts]
