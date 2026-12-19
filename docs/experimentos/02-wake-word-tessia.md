@@ -648,11 +648,18 @@ OBJ-02 se reporta como **cumplido en falsos despertares y aceptado con 88 % en d
   con el modelo gratis (`s3-pro-free`, $0). Sus términos permiten uso personal no comercial y prohíben entrenar modelos
   que compitan con Fish; un wake word no compite. **Antes de publicar el modelo** (por ejemplo, en un release del repo)
   hay que revisar esos términos junto con la licencia de los negativos precalculados (§9).
+  **Revisión (2026-12-18)**: los negativos de ACAV100M y el conjunto de validación de openWakeWord son **CC BY-NC-SA 4.0**
+  (el autor publica sus propios modelos con esa licencia por la misma razón); las voces de Piper son Apache 2.0, Unlicense,
+  dominio público, CC0, CC BY 3.0 (sharvard) y CC BY-SA 4.0 (daniela); Kokoro, Apache 2.0; AudioSet y las respuestas al
+  impulso del MIT, CC BY 4.0. Los términos de Fish (18 de agosto de 2024) piden uso "internal, personal, non-commercial"
+  y no dicen si publicar un modelo entrenado con su audio cuenta como distribuirlo: zona gris de riesgo bajo, porque
+  el modelo no contiene ni permite reconstruir ninguna voz. **Decisión de Emilio**: el modelo se sube al repo con licencia
+  CC BY-NC-SA 4.0 y atribuciones (`agent/src/tessia/assets/LICENSE-oye_tessia.md`), separada del Apache 2.0 del código.
 - El audio largo fue habla leída pública en vez de podcasts y TV (§11.5): probablemente subestima lo que pasa en casa.
 
 ### Pendientes para la integración (fuera del experimento)
 
-1. **PR de integración** (§10): `oye_tessia_r4b_2` y umbral 0.7 en el agente, cómo lo obtiene `tessia-setup` (`models/`
+1. ✅ **PR de integración** (§10, 2026-12-18): `oye_tessia_r4b_2` y umbral 0.7 en el agente, cómo lo obtiene `tessia-setup` (`models/`
    está fuera de git), tests, y actualizar el SRS (RF-06, RNF-03, OBJ-02), la arquitectura (ADR-18) y `CLAUDE.md`.
 2. **El comando dicho de corrido llega cortado** (§11.18): guardar los últimos ~300 ms de audio y mandarlos al
    despertar. Es un cambio del agente: va en su propia rama, con un prototipo para escuchar antes de decidir los ms.
@@ -744,3 +751,4 @@ Las frases que hablan *de* Tessia ("le pregunté a Tessia") no se incluyen: ahí
 | 2026-12-18 | **Cierre**: se elige "Oye Tessia" con `oye_tessia_r4b_2` (umbral 0.7). Cumple los falsos despertares (0.8 por 10 h); la detección en uso real (88 %) se acepta para el día a día. |
 | 2026-12-18 | Prueba en vivo de r4b_2: despierta bien y solo falla con "oye, te decía" rápido; el comando de corrido llega cortado (100–200 ms de retraso del detector). |
 | 2026-12-18 | Ronda 4, pasos 2 a 4: datos de Fish, 4 modelos y evaluación. r4b_2 (umbral 0.7): uso real 88 %, 0.8 falsos por 10 h; petición se cae. |
+| 2026-12-18 | Revisión de licencias para publicar el modelo: se sube al repo con CC BY-NC-SA 4.0. |
