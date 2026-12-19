@@ -10,6 +10,7 @@ versiones según [SemVer](https://semver.org/lang/es/) (reglas en [convenciones 
 - **Wake word propio: "Oye Tessia"** (experimento 02), en lugar de "hey jarvis". Umbral 0.7: 0.8 falsos despertares
   por cada 10 h y 88 % de detección en uso real. El modelo viene en el repo con licencia CC BY-NC-SA 4.0;
   `tessia-setup` ya solo descarga los modelos base de openWakeWord.
+- Si después del wake word nadie habla, la bienvenida espera **2 s** en lugar de 1.5 s (RF-41).
 
 ## [0.1.0] — 2026-12-14
 
