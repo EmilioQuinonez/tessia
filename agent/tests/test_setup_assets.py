@@ -79,3 +79,23 @@ def test_without_elevenlabs_key_does_not_call(data_dir, calls, monkeypatch, caps
 
     assert calls == []
     assert "voz local" in capsys.readouterr().out
+
+
+def test_wake_word_setup_downloads_only_the_base_models(tmp_path, monkeypatch):
+    """`download_models([])` de openWakeWord bajaría todos los modelos preentrenados; solo hacen falta dos."""
+    monkeypatch.setattr(setup_assets, "WAKE_WORD_FEATURES_DIR", tmp_path)
+    downloaded: list[str] = []
+    monkeypatch.setattr(setup_assets.oww_utils, "download_file", lambda url, target: downloaded.append(url))
+
+    setup_assets.download_wake_word_models()
+
+    assert sorted(u.rsplit("/", 1)[-1] for u in downloaded) == ["embedding_model.onnx", "melspectrogram.onnx"]
+
+
+def test_wake_word_setup_skips_models_already_there(tmp_path, monkeypatch):
+    monkeypatch.setattr(setup_assets, "WAKE_WORD_FEATURES_DIR", tmp_path)
+    for name in ("embedding_model.onnx", "melspectrogram.onnx"):
+        (tmp_path / name).touch()
+    monkeypatch.setattr(setup_assets.oww_utils, "download_file", lambda url, target: pytest.fail(f"descargó {url}"))
+
+    setup_assets.download_wake_word_models()

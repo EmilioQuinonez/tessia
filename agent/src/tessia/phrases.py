@@ -55,8 +55,8 @@ GREETINGS = PhraseSet(
     ),
 )
 
-# Nombres con los que llaman a Tessia (el wake word temporal incluido) y saludos que no piden nada
-_NAMES = {"tessia", "tesia", "jarvis", "hey jarvis", "hey tessia"}
+# Nombres con los que llaman a Tessia y saludos que no piden nada («oye tessia» sale de «oye» + «tessia»)
+_NAMES = {"tessia", "tesia"}
 _GREETING_WORDS = {
     "hola", "oye", "hey", "ey", "buenas", "que onda", "que tal", "hola que tal", "hola que onda", "hola hola",
 }  # fmt: skip

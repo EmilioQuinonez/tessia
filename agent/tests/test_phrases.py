@@ -41,7 +41,7 @@ def test_files_live_in_data_sounds(tmp_path: Path):
 
 
 @pytest.mark.parametrize(
-    "text", ["Hola.", "¡Hola, Tessia!", "Oye.", "Tessia", "Hey, Jarvis.", "¿Qué onda?", "Oye Tessia"]
+    "text", ["Hola.", "¡Hola, Tessia!", "Oye.", "Tessia", "Hey, Tessia.", "¿Qué onda?", "Oye Tessia", "Oye, Tesia."]
 )
 def test_greetings_alone_are_detected(text):
     assert is_greeting(text)

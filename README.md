@@ -10,7 +10,7 @@ wake word y, mientras duerme, el audio no sale de la computadora.
 ## Qué puede hacer hoy
 
 - Conversar por voz sobre cualquier tema, con respuestas cortas que empiezan a sonar en ~3 s.
-- Despertar con un wake word (temporal: "hey jarvis") y seguir escuchando 6 s sin repetirlo.
+- Despertar con su wake word, **"Oye Tessia"** (modelo propio), y seguir escuchando 6 s sin repetirlo.
 - Callarse a media respuesta cuando dices el wake word, sin que un estornudo o una plática de fondo la corten.
 - Decir la hora y la fecha, y manejar timers con nombre y avisos que se repiten hasta que los paras.
 - Avisar con una frase grabada cuando no hay internet.
@@ -56,8 +56,8 @@ cp .env.example .env          # llena ANTHROPIC_API_KEY
 cd agent
 uv sync
 uv run tessia download-files  # una vez: modelos del detector de turnos
-uv run tessia-setup           # una vez: wake word y frases grabadas
-uv run tessia console         # di "hey jarvis" y pregúntale algo
+uv run tessia-setup           # una vez: modelos base del wake word y frases grabadas
+uv run tessia console         # di "Oye Tessia" y pregúntale algo
 ```
 
 Guía completa, variables del `.env` y problemas comunes: [`docs/05-SETUP.md`](docs/05-SETUP.md).
@@ -84,4 +84,5 @@ experiments/  código de los experimentos (congelado al terminar)
 
 ## Licencia
 
-[Apache 2.0](LICENSE).
+[Apache 2.0](LICENSE). Excepción: el modelo del wake word "Oye Tessia" (`agent/src/tessia/assets/`) es
+[CC BY-NC-SA 4.0](agent/src/tessia/assets/LICENSE-wakeword_tessia.md) por los datos con que se entrenó.

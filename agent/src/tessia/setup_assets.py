@@ -1,6 +1,7 @@
 """`uv run tessia-setup`: descarga y genera lo que el agente necesita y no vive en git.
 
-1. Modelos de openWakeWord ("hey jarvis") en `models/openwakeword/` ($0).
+1. Modelos base de openWakeWord (melspectrogram y embedding) en `models/openwakeword/` ($0).
+   El modelo de "Oye Tessia" ya viene en el repo (`src/tessia/assets/`).
 2. Aviso sin internet, despedidas y bienvenidas con la voz de ElevenLabs en `data/sounds/`
    (gasta caracteres: pide confirmación).
 """
@@ -14,20 +15,18 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import openwakeword
 from openwakeword import utils as oww_utils
 
 from tessia.config import (
     REPO_ROOT,
     TTS_MODEL_ELEVENLABS,
-    WAKE_WORD_MODELS_DIR,
+    WAKE_WORD_FEATURES_DIR,
     ConfigError,
     load_settings,
 )
 from tessia.offline import OFFLINE_TEXT, offline_audio_path, write_wav
 from tessia.phrases import FAREWELLS, GREETINGS
-
-# Nombre con el que openWakeWord publica el modelo preentrenado
-OWW_DOWNLOAD_NAME = "hey_jarvis"
 
 ELEVENLABS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=pcm_24000"
 ELEVENLABS_SAMPLE_RATE = 24_000
@@ -41,9 +40,18 @@ def _show(path: Path) -> str:
     return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else str(path)
 
 
+def feature_model_urls() -> list[str]:
+    """URLs ONNX de los modelos base de openWakeWord (la librería las publica en formato TFLite)."""
+    return [m["download_url"].replace(".tflite", ".onnx") for m in openwakeword.FEATURE_MODELS.values()]
+
+
 def download_wake_word_models() -> None:
-    print(f"Modelos del wake word → {_show(WAKE_WORD_MODELS_DIR)}/")
-    oww_utils.download_models([OWW_DOWNLOAD_NAME], target_directory=str(WAKE_WORD_MODELS_DIR))
+    """Solo los modelos base: `oww_utils.download_models([])` bajaría todos los preentrenados."""
+    print(f"Modelos base del wake word → {_show(WAKE_WORD_FEATURES_DIR)}/")
+    WAKE_WORD_FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+    for url in feature_model_urls():
+        if not (WAKE_WORD_FEATURES_DIR / url.rsplit("/", 1)[-1]).exists():
+            oww_utils.download_file(url, str(WAKE_WORD_FEATURES_DIR))
 
 
 def synthesize_elevenlabs(text: str, api_key: str, voice_id: str) -> bytes:

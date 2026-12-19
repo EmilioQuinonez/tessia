@@ -31,7 +31,13 @@ from livekit.plugins.turn_detector.multilingual import MultilingualModel  # noqa
 
 from tessia import providers  # noqa: E402
 from tessia.agent import Tessia  # noqa: E402
-from tessia.config import VAD_MIN_SILENCE_S, WAKE_WORD_MODEL, WAKE_WORD_MODELS_DIR, load_settings  # noqa: E402
+from tessia.config import (  # noqa: E402
+    VAD_MIN_SILENCE_S,
+    WAKE_WORD_FEATURES_DIR,
+    WAKE_WORD_MODEL_PATH,
+    WAKE_WORD_THRESHOLD,
+    load_settings,
+)
 from tessia.metrics import DevLog, MetricsRecorder  # noqa: E402
 from tessia.tools.clock import Clock  # noqa: E402
 from tessia.wake_controller import WakeController  # noqa: E402
@@ -47,7 +53,9 @@ def prewarm(proc: JobProcess) -> None:
     proc.userdata["vad"] = silero.VAD.load(min_silence_duration=VAD_MIN_SILENCE_S)
     proc.userdata["stt"] = providers.build_stt()
     proc.userdata["tts"] = providers.build_tts(settings)
-    proc.userdata["wake_detector"] = WakeWordDetector(load_model(WAKE_WORD_MODELS_DIR, WAKE_WORD_MODEL))
+    proc.userdata["wake_detector"] = WakeWordDetector(
+        load_model(WAKE_WORD_MODEL_PATH, WAKE_WORD_FEATURES_DIR), threshold=WAKE_WORD_THRESHOLD
+    )
 
 
 server = AgentServer(setup_fnc=prewarm)

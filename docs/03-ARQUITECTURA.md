@@ -225,10 +225,11 @@ agent/
 │   ├── sounds.py           # sonidos tipo marimba generados con numpy (aviso de timer, despertar, frase enviada, dormir)
 │   ├── listening.py        # cuándo escucha Tessia: wake word y ventana de seguimiento
 │   ├── wake_word.py        # detector de openWakeWord y filtro de la entrada de audio (ADR-18)
+│   ├── assets/             # modelo del wake word "Oye Tessia" (CC BY-NC-SA 4.0, con su LICENSE)
 │   ├── wake_controller.py  # conecta el wake word con la sesión: sonidos e internet
 │   ├── offline.py          # aviso sin internet (RF-27)
 │   ├── phrases.py          # frases pregrabadas: despedidas (RF-40) y bienvenidas (RF-41)
-│   ├── setup_assets.py     # `tessia-setup`: wake word, aviso sin internet, despedidas y bienvenidas (ADR-19)
+│   ├── setup_assets.py     # `tessia-setup`: modelos base del wake word, aviso sin internet, despedidas y bienvenidas (ADR-19)
 │   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro
 │   └── tools/              # herramientas internas: clock.py (hora), timers.py; no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
@@ -430,7 +431,10 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   que hay que coordinar); bloquear después del STT (el audio ya se habría transcrito, contra RF-09).
 - **Consecuencias**: un solo flujo de micrófono; la regla de privacidad se prueba con tests (el filtro nunca deja pasar
   audio real dormido). openWakeWord tarda ~1.5 ms por pedazo de 80 ms en la Mac (medido el 2026-12-12).
-  Fase 1 con el modelo preentrenado "hey jarvis", que solo se activa con pronunciación en inglés; el experimento 02 entrena "Tessia".
+  El wake word es **"Oye Tessia"** (`oye_tessia_r4b_2`, umbral 0.7; experimento 02), que sustituyó al preentrenado "hey jarvis"
+  de la fase 1. El modelo (205 KB) vive en el repo como `agent/src/tessia/assets/wakeword_tessia.onnx`, con su propia licencia **CC BY-NC-SA 4.0**
+  (la de los negativos de openWakeWord con que se entrenó), no Apache 2.0; `tessia-setup` solo descarga los modelos base
+  de openWakeWord (melspectrogram y embedding).
 
 ### ADR-19 — Audio de ElevenLabs generado en la instalación, fuera del repo
 
@@ -456,6 +460,5 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   Al usuario hablando y en la ventana de seguimiento no cambia nada.
 - **Alternativas**: subir el mínimo de voz para interrumpir a ~1–1.5 s (una línea; la tos larga o una plática de fondo
   la seguirían cortando); híbrido wake word + voz larga (más reglas, mismo problema con las pláticas).
-- **Consecuencias**: ya no se puede interrumpir con un "no, espera" natural; hasta el experimento 02 hay que decir
-  "hey jarvis" en inglés. Menos audio al STT (ruido mientras habla). Con bocinas en lugar de AirPods, el detector oye
+- **Consecuencias**: ya no se puede interrumpir con un "no, espera" natural; hay que decir "Oye Tessia". Menos audio al STT (ruido mientras habla). Con bocinas en lugar de AirPods, el detector oye
   la voz de Tessia: hará falta cancelación de eco (satélites) para que el wake word se detecte encima de ella.

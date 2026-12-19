@@ -60,7 +60,7 @@ Los objetivos que dependen de comprar hardware son **tentativos**: su fecha se r
 | ID | Objetivo | Fecha |
 |---|---|---|
 | **OBJ-01** | Tessia funciona en la consola de la Mac con wake word preentrenado, conversación, hora y timers, y cumple los criterios de aceptación de todos los `RF` de la fase 1. | 2026-12-31 |
-| **OBJ-02** | El wake word "Tessia" propio detecta ≥ 90 % de las llamadas y tiene ≤ 1 falso despertar por cada 10 h de audio de casa (TV, conversación), medido en el experimento 02. | 2027-01-15 |
+| **OBJ-02** | El wake word "Tessia" propio detecta ≥ 90 % de las llamadas y tiene ≤ 1 falso despertar por cada 10 h de audio de casa (TV, conversación), medido en el experimento 02. **Resultado (2026-12-18)**: "Oye Tessia" cumple los falsos despertares (0.8 por 10 h) y detecta el 88 % en uso real; Emilio lo acepta así para el día a día. | 2027-01-15 |
 | **OBJ-03** | Tessia responde en ≤ 2.5 s (p50) desde la última palabra del usuario, en 50 turnos reales sin búsqueda web. | 2027-01-31 |
 | **OBJ-04** | Clima, búsqueda web, música, calendario y recordatorios funcionan y cumplen sus criterios de aceptación. | 2027-01-31 |
 | **OBJ-05** | Tessia resuelve correctamente al primer intento ≥ 90 % de un conjunto de 50 peticiones típicas del MVP, dichas por al menos 3 personas de la casa. | 2027-01-31 |
@@ -152,12 +152,12 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 
 | ID | Requisito | Prioridad | Fase | Criterio de aceptación | Origen |
 |---|---|---|---|---|---|
-| **RF-06** | Tessia solo atiende después de oír su wake word. En la fase 1 se usa un modelo preentrenado ("hey jarvis") de forma temporal; después, "Tessia" (experimento 02). | Must | 1 | Con 10 min de conversación cerca del micrófono sin decir el wake word, Tessia no responde ni envía nada. | OBJ-01, OBJ-02 |
+| **RF-06** | Tessia solo atiende después de oír su wake word, **"Oye Tessia"** (modelo propio del experimento 02; en la fase 1 se usó el preentrenado "hey jarvis"). | Must | 1 | Con 10 min de conversación cerca del micrófono sin decir el wake word, Tessia no responde ni envía nada. | OBJ-01, OBJ-02 |
 | **RF-07** | Al despertar, Tessia emite un sonido corto. | Must | 1 | El sonido se oye en ≤ 300 ms después del wake word. | Visión §8 |
 | **RF-08** | Después de responder, Tessia sigue escuchando **6 s** sin necesitar el wake word (ventana de seguimiento). Si nadie habla, vuelve a dormir. | Should | 1 | Una pregunta de seguimiento dentro de los 6 s se atiende; pasados los 6 s, no. | Visión §8 |
 | **RF-09** | El audio que se oye sin el wake word se descarta en el dispositivo: no se transcribe, no se guarda y no se envía. | Must | 1 | Revisión de código y de tráfico de red: sin wake word no hay llamadas a STT en la nube, LLM ni TTS. | RN-04 |
 | **RF-40** | Si el usuario se despide o dice que es todo («gracias, eso es todo», «nos vemos», «ya nada»), Tessia contesta con una despedida corta y vuelve a dormir sin esperar la ventana de seguimiento. Las despedidas son frases variadas pregrabadas: no gastan voz en la nube. Si la frase completa solo cierra («nada», «ya nada», «eso es todo»), se detecta sin LLM. | Should | 1 | En 10 despedidas dichas con palabras propias, ≥ 9 terminan con una despedida grabada y el sonido de dormir, sin respuesta extra del LLM. | Pedido de Emilio (prueba manual) |
-| **RF-41** | Si despiertan a Tessia y nadie habla en 1.5 s, o si la frase completa es solo un saludo («hola», «oye, Tessia»), Tessia contesta con una bienvenida pregrabada, sin LLM, y sigue escuchando. Si el saludo trae una petición, responde normal. | Should | 1 | «Hey jarvis» solo → bienvenida; «hola» → bienvenida sin llamada al LLM; «hola, ¿qué hora es?» → responde la hora; «hey jarvis, ¿qué hora es?» de corrido no se encima con la bienvenida. | Pedido de Emilio (prueba manual) |
+| **RF-41** | Si despiertan a Tessia y nadie habla en 1.5 s, o si la frase completa es solo un saludo («hola», «oye, Tessia»), Tessia contesta con una bienvenida pregrabada, sin LLM, y sigue escuchando. Si el saludo trae una petición, responde normal. | Should | 1 | «Oye Tessia» solo → bienvenida; «hola» → bienvenida sin llamada al LLM; «hola, ¿qué hora es?» → responde la hora; «Oye Tessia, ¿qué hora es?» de corrido no se encima con la bienvenida. | Pedido de Emilio (prueba manual) |
 
 ### 4.3 Hora y timers
 
@@ -225,7 +225,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 |---|---|---|---|---|
 | **RNF-01** | Rendimiento | Latencia desde la última palabra hasta que Tessia empieza a hablar: **p50 ≤ 2.5 s, p90 ≤ 3.5 s** (sin búsqueda web). | Registro por turno en 50 turnos | OBJ-03 |
 | **RNF-02** | Rendimiento | Con búsqueda web, la frase inicial suena en ≤ 2.5 s (p50). La respuesta completa: meta **por definir** tras medir. | Registro por turno | RF-17 |
-| **RNF-03** | Rendimiento | Wake word "Tessia": detección ≥ 90 % (también con música a volumen normal), ≤ 1 falso despertar por cada 10 h. El preentrenado de la fase 1 no tiene meta. | Experimento 02 | OBJ-02 |
+| **RNF-03** | Rendimiento | Wake word "Oye Tessia": detección ≥ 90 % (también con música a volumen normal), ≤ 1 falso despertar por cada 10 h. Resultado del experimento 02 (umbral 0.7): 0.8 falsos por 10 h ✅; detección 88 % en uso real y 60 % con música, aceptada por Emilio (ver OBJ-02). | Experimento 02 | OBJ-02 |
 | **RNF-04** | Calidad | WER del STT ≤ 10 % en frases de la casa, incluidas voces de los papás. | Conjunto de grabaciones locales | OBJ-05 |
 | **RNF-05** | Privacidad | Sin wake word no sale ni se guarda nada (RF-09). El audio nunca se almacena. | Revisión de código y de red | RN-04, RI-01 |
 | **RNF-06** | Seguridad | Tessia solo ejecuta acciones de una lista explícita de herramientas; ninguna ejecuta comandos del sistema ni toca archivos. | Revisión de código; test de la lista de herramientas | RN-03 |
@@ -345,3 +345,4 @@ Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-ve
 | 2026-12-12 | RF-40: «nada» y «ya nada» cuentan como despedida y se detectan sin LLM (prueba manual de Emilio). |
 | 2026-12-14 | RF-03: solo el wake word interrumpe a Tessia mientras piensa o habla; los ruidos (un estornudo) la cortaban (prueba manual de Emilio, [ADR-20](03-ARQUITECTURA.md#adr-20--solo-el-wake-word-interrumpe)). |
 | 2026-12-14 | RF-04: el criterio es no ejecutar acciones *equivocadas*; con los AirPods los susurros se entienden bien y ejecutarlos es correcto (mediciones de Emilio). |
+| 2026-12-18 | RF-06, RF-41, RNF-03 y OBJ-02: el wake word es "Oye Tessia" (experimento 02); OBJ-02 cumple los falsos despertares y se acepta con 88 % de detección. |
