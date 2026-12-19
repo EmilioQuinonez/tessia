@@ -3,7 +3,7 @@
 Flujo (CU-01):
 1. Dormida: el audio solo va al detector del wake word; a LiveKit le llega silencio (RF-09).
 2. Wake word → sonido de despertar (RF-07) y, en paralelo, se revisa si hay internet (RF-27).
-   Si en 1.5 s nadie habla, Tessia saluda con una frase grabada (RF-41).
+   Si en 2 s nadie habla, Tessia saluda con una frase grabada (RF-41).
 3. El usuario habla; al cerrarse su turno suena "frase enviada" (lo pone el agente) y Tessia responde.
    Mientras piensa o responde, solo el wake word la interrumpe (RF-03, ADR-20).
 4. Ventana de seguimiento de 6 s (RF-08); si nadie habla, sonido de "deja de escuchar" y vuelve a dormir.
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 TICK_INTERVAL_S = 0.1
 # Si después del wake word nadie habla en este tiempo, Tessia saluda (RF-41).
 # Antes se encimaría con «Oye Tessia, ¿qué hora es?», que se dice de corrido.
-GREETING_DELAY_S = 1.5
+GREETING_DELAY_S = 2.0  # antes 1.5 s; pedido de Emilio (2026-12-18)
 
 
 class WakeController:
