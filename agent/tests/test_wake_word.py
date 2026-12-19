@@ -26,7 +26,7 @@ class FakeModel:
     def predict(self, x: np.ndarray) -> dict[str, float]:
         self.chunks.append(x)
         hit = self.detect_on_chunk is not None and len(self.chunks) == self.detect_on_chunk
-        return {"oye_tessia_r4b_2": 0.9 if hit else 0.01}
+        return {"wakeword_tessia": 0.9 if hit else 0.01}
 
     def reset(self) -> None:
         self.resets += 1
@@ -131,9 +131,9 @@ async def test_gate_does_not_run_detector_while_listening():
 
 def test_oye_tessia_model_ships_with_the_repo():
     """El modelo vive en git (no lo descarga `tessia-setup`); si `.gitignore` lo excluyera, CI lo notaría."""
-    assert WAKE_WORD_MODEL_PATH.name == "oye_tessia_r4b_2.onnx"
+    assert WAKE_WORD_MODEL_PATH.name == "wakeword_tessia.onnx"
     assert WAKE_WORD_MODEL_PATH.stat().st_size > 100_000
-    assert (WAKE_WORD_MODEL_PATH.parent / "LICENSE-oye_tessia.md").exists()
+    assert (WAKE_WORD_MODEL_PATH.parent / "LICENSE-wakeword_tessia.md").exists()
 
 
 def test_threshold_is_the_one_chosen_in_experiment_02():

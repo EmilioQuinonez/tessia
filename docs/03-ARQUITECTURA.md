@@ -432,7 +432,7 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 - **Consecuencias**: un solo flujo de micrófono; la regla de privacidad se prueba con tests (el filtro nunca deja pasar
   audio real dormido). openWakeWord tarda ~1.5 ms por pedazo de 80 ms en la Mac (medido el 2026-12-12).
   El wake word es **"Oye Tessia"** (`oye_tessia_r4b_2`, umbral 0.7; experimento 02), que sustituyó al preentrenado "hey jarvis"
-  de la fase 1. El modelo (205 KB) vive en el repo, en `agent/src/tessia/assets/`, con su propia licencia **CC BY-NC-SA 4.0**
+  de la fase 1. El modelo (205 KB) vive en el repo como `agent/src/tessia/assets/wakeword_tessia.onnx`, con su propia licencia **CC BY-NC-SA 4.0**
   (la de los negativos de openWakeWord con que se entrenó), no Apache 2.0; `tessia-setup` solo descarga los modelos base
   de openWakeWord (melspectrogram y embedding).
 

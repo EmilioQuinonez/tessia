@@ -123,8 +123,8 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
      **"Oye Tessia"**, modelo `oye_tessia_r4b_2` (voces de Fish Audio + Piper/Kokoro) con **umbral 0.7**. Falsos despertares
      0.8 por 10 h (cumple, era lo que más importaba); detección en uso real 88 % (meta 90 %), aceptada por Emilio para el
      día a día. En vivo solo "oye, te decía" dicho rápido la despierta.
-     **Integración al agente** (2026-12-18, rama `feature/wakeWordOyeTessia`): el modelo vive en el repo en
-     `agent/src/tessia/assets/` con licencia **CC BY-NC-SA 4.0** (por los negativos de openWakeWord; Fish es zona gris
+     **Integración al agente** (2026-12-18, rama `feature/wakeWordOyeTessia`): el modelo vive en el repo como
+     `agent/src/tessia/assets/wakeword_tessia.onnx` con licencia **CC BY-NC-SA 4.0** (por los negativos de openWakeWord; Fish es zona gris
      de riesgo bajo, decisión de Emilio), separada del Apache 2.0; `tessia-setup` solo baja los modelos base.
      Pendiente, **discutirlo antes de hacerlo**: **el comando dicho de corrido llega cortado** (el detector avisa
      100–200 ms tarde; idea: guardar ~300 ms de audio y mandarlos al despertar, con prototipo para escuchar).

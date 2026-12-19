@@ -1,4 +1,4 @@
-# Licencia del modelo `oye_tessia_r4b_2.onnx`
+# Licencia del modelo `wakeword_tessia.onnx`
 
 El modelo del wake word "Oye Tessia" se distribuye con la licencia
 **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/)**,
@@ -7,7 +7,7 @@ El modelo del wake word "Oye Tessia" se distribuye con la licencia
 El motivo es que sus negativos de entrenamiento (las features precalculadas de ACAV100M de openWakeWord)
 tienen esa licencia. Por la misma razón, los modelos preentrenados de openWakeWord también la usan.
 
-Autor: Emilio Quiñonez, 2026. Cómo se entrenó y cómo se midió: [`docs/experimentos/02-wake-word-tessia.md`](../../../../docs/experimentos/02-wake-word-tessia.md).
+Autor: Emilio Santiago López Quiñonez, 2026. En el experimento 02 se llama `oye_tessia_r4b_2` (umbral 0.7). Cómo se entrenó y cómo se midió: [`docs/experimentos/02-wake-word-tessia.md`](../../../../docs/experimentos/02-wake-word-tessia.md).
 
 ## Qué se usó para entrenarlo
 

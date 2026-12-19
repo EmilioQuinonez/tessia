@@ -16,7 +16,7 @@ from tessia.wake_word import WakeWordDetector, WakeWordGate
 
 class FakeModel:
     def predict(self, x):
-        return {"oye_tessia_r4b_2": 0.0}
+        return {"wakeword_tessia": 0.0}
 
     def reset(self):
         pass

@@ -654,7 +654,7 @@ OBJ-02 se reporta como **cumplido en falsos despertares y aceptado con 88 % en d
   impulso del MIT, CC BY 4.0. Los términos de Fish (18 de agosto de 2024) piden uso "internal, personal, non-commercial"
   y no dicen si publicar un modelo entrenado con su audio cuenta como distribuirlo: zona gris de riesgo bajo, porque
   el modelo no contiene ni permite reconstruir ninguna voz. **Decisión de Emilio**: el modelo se sube al repo con licencia
-  CC BY-NC-SA 4.0 y atribuciones (`agent/src/tessia/assets/LICENSE-oye_tessia.md`), separada del Apache 2.0 del código.
+  CC BY-NC-SA 4.0 y atribuciones (`agent/src/tessia/assets/LICENSE-wakeword_tessia.md`; el archivo del modelo se llama `wakeword_tessia.onnx`), separada del Apache 2.0 del código.
 - El audio largo fue habla leída pública en vez de podcasts y TV (§11.5): probablemente subestima lo que pasa en casa.
 
 ### Pendientes para la integración (fuera del experimento)

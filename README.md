@@ -85,4 +85,4 @@ experiments/  código de los experimentos (congelado al terminar)
 ## Licencia
 
 [Apache 2.0](LICENSE). Excepción: el modelo del wake word "Oye Tessia" (`agent/src/tessia/assets/`) es
-[CC BY-NC-SA 4.0](agent/src/tessia/assets/LICENSE-oye_tessia.md) por los datos con que se entrenó.
+[CC BY-NC-SA 4.0](agent/src/tessia/assets/LICENSE-wakeword_tessia.md) por los datos con que se entrenó.
