@@ -43,12 +43,13 @@ def build_tts(settings: Settings) -> tts.TTS:
         return kokoro
 
     if settings.tts_provider == "fish":
-        # Velocidad y latencia por defecto de Fish (pedido de Emilio, 2026-12-19)
+        # Velocidad por defecto de Fish; latencia "low" (con "balanced" el primer audio tardó ~1.06 s, 2026-12-19)
         cloud: tts.TTS = fishaudio.TTS(
             api_key=settings.fish_api_key,
             model=TTS_MODEL_FISH,
             voice_id=settings.fish_voice_id,
             language="es-MX",
+            latency_mode="low",
         )
     else:
         cloud = elevenlabs.TTS(
