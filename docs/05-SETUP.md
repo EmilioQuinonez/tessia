@@ -55,9 +55,11 @@ Un solo `.env` en la raíz ([convenciones §7](00-CONVENCIONES.md#7-variables-de
 | `LLM_MODEL` | No | `claude-haiku-5-5` | Modelo del LLM |
 | `LLM_THINKING` | No | `adaptive` | `adaptive`: Haiku piensa cuando lo necesita · `disabled`: sin thinking (más rápido; para comparar) |
 | `LLM_CACHE` | No | `1` | `1`: caché de prompts de 5 min (menos latencia y costo) · `0`: sin caché |
-| `TTS_PROVIDER` | No | `kokoro` | `kokoro` (local, $0) o `elevenlabs` (nube, con Kokoro de respaldo) |
+| `TTS_PROVIDER` | No | `kokoro` | `kokoro` (local, $0), `elevenlabs` o `fish` (nube, con Kokoro de respaldo) |
 | `ELEVENLABS_API_KEY` | Solo con `elevenlabs` | — | Clave de ElevenLabs |
 | `ELEVENLABS_VOICE_ID` | No | `EXAVITQu4vr4xnSDxMaL` | Voz de ElevenLabs |
+| `FISH_API_KEY` | Solo con `fish` | — | Clave de Fish Audio (modelo gratuito `s3-pro-free`) |
+| `FISH_VOICE_ID` | No | `462c8b8aef0543d7b2fba8af5fc9e9fb` | Voz de Fish ("Asistente Robótica") |
 | `TESSIA_TIMEZONE` | No | La del sistema | Zona horaria de la casa para la hora y la fecha (ej. `America/Mexico_City`) |
 | `TESSIA_DEV_LOG` | No | `0` | `1` guarda las transcripciones en `data/dev_logs/` por 7 días (RI-02) |
 | `TESSIA_DATA_DIR` | No | `data/` en la raíz | Dónde van las métricas y los logs |

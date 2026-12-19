@@ -3,7 +3,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from tessia.config import DEFAULT_ELEVENLABS_VOICE_ID, DEFAULT_LLM_MODEL, ConfigError, load_settings
+from tessia.config import (
+    DEFAULT_ELEVENLABS_VOICE_ID,
+    DEFAULT_FISH_VOICE_ID,
+    DEFAULT_LLM_MODEL,
+    ConfigError,
+    load_settings,
+)
 
 BASE_ENV = {"ANTHROPIC_API_KEY": "sk-test"}
 
@@ -35,6 +41,19 @@ def test_elevenlabs_with_key():
 
     assert settings.tts_provider == "elevenlabs"
     assert settings.elevenlabs_api_key == "el-test"
+
+
+def test_fish_requires_its_key():
+    with pytest.raises(ConfigError, match="FISH_API_KEY"):
+        load_settings({**BASE_ENV, "TTS_PROVIDER": "fish"})
+
+
+def test_fish_with_key_uses_default_voice():
+    settings = load_settings({**BASE_ENV, "TTS_PROVIDER": "fish", "FISH_API_KEY": "fish-test"})
+
+    assert settings.tts_provider == "fish"
+    assert settings.fish_api_key == "fish-test"
+    assert settings.fish_voice_id == DEFAULT_FISH_VOICE_ID
 
 
 def test_unknown_tts_provider_is_rejected():

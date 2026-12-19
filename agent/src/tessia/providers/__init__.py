@@ -8,13 +8,14 @@ Los modelos (Whisper, Kokoro) se cargan hasta que se crean los adaptadores.
 from __future__ import annotations
 
 from livekit.agents import llm, stt, tts
-from livekit.plugins import elevenlabs
+from livekit.plugins import elevenlabs, fishaudio
 
 from tessia.config import (
     KOKORO_VOICE,
     STT_MODEL,
     STT_VOCABULARY_PROMPT,
     TTS_MODEL_ELEVENLABS,
+    TTS_MODEL_FISH,
     Settings,
 )
 from tessia.providers.haiku_llm import HaikuLLM
@@ -36,15 +37,24 @@ def build_llm(settings: Settings) -> llm.LLM:
 
 
 def build_tts(settings: Settings) -> tts.TTS:
-    """Kokoro solo, o ElevenLabs con Kokoro de respaldo si ElevenLabs falla."""
+    """Kokoro solo, o ElevenLabs/Fish con Kokoro de respaldo si la nube falla."""
     kokoro = KokoroTTS(voice=KOKORO_VOICE)
     if settings.tts_provider == "kokoro":
         return kokoro
 
-    eleven = elevenlabs.TTS(
-        voice_id=settings.elevenlabs_voice_id,
-        model=TTS_MODEL_ELEVENLABS,
-        language="es",
-        api_key=settings.elevenlabs_api_key,
-    )
-    return tts.FallbackAdapter([eleven, kokoro])
+    if settings.tts_provider == "fish":
+        # Velocidad y latencia por defecto de Fish (pedido de Emilio, 2026-12-19)
+        cloud: tts.TTS = fishaudio.TTS(
+            api_key=settings.fish_api_key,
+            model=TTS_MODEL_FISH,
+            voice_id=settings.fish_voice_id,
+            language="es-MX",
+        )
+    else:
+        cloud = elevenlabs.TTS(
+            voice_id=settings.elevenlabs_voice_id,
+            model=TTS_MODEL_ELEVENLABS,
+            language="es",
+            api_key=settings.elevenlabs_api_key,
+        )
+    return tts.FallbackAdapter([cloud, kokoro])

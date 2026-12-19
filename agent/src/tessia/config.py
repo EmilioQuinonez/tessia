@@ -15,8 +15,8 @@ from dotenv import dotenv_values
 # agent/src/tessia/config.py → parents[3] es la raíz del repo
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-TtsProvider = Literal["kokoro", "elevenlabs"]
-TTS_PROVIDERS: tuple[TtsProvider, ...] = ("kokoro", "elevenlabs")
+TtsProvider = Literal["kokoro", "elevenlabs", "fish"]
+TTS_PROVIDERS: tuple[TtsProvider, ...] = ("kokoro", "elevenlabs", "fish")
 
 LlmThinking = Literal["adaptive", "disabled"]
 LLM_THINKING_MODES: tuple[LlmThinking, ...] = ("adaptive", "disabled")
@@ -26,6 +26,9 @@ DEFAULT_ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL"
 STT_MODEL = "mlx-community/whisper-large-v3-turbo"
 TTS_MODEL_ELEVENLABS = "eleven_v4_turbo"
 KOKORO_VOICE = "ef_dora"
+# Fish Audio (rama experiment/fishTts): modelo gratuito (sin él la API cobra s3-pro) y voz "Asistente Robótica"
+TTS_MODEL_FISH = "s3-pro-free"
+DEFAULT_FISH_VOICE_ID = "462c8b8aef0543d7b2fba8af5fc9e9fb"
 
 # Wake word "Oye Tessia": es `oye_tessia_r4b_2` del experimento 02 (§12). Vive en el repo con licencia CC BY-NC-SA 4.0
 # (assets/LICENSE-wakeword_tessia.md); los modelos base de openWakeWord los descarga `tessia-setup`.
@@ -50,6 +53,8 @@ class Settings:
     tts_provider: TtsProvider
     elevenlabs_api_key: str | None
     elevenlabs_voice_id: str
+    fish_api_key: str | None
+    fish_voice_id: str
     llm_model: str
     llm_thinking: LlmThinking
     llm_cache: bool
@@ -97,6 +102,10 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
     if tts_provider == "elevenlabs" and not elevenlabs_key:
         raise ConfigError("TTS_PROVIDER=elevenlabs necesita ELEVENLABS_API_KEY.")
 
+    fish_key = (env.get("FISH_API_KEY") or "").strip() or None
+    if tts_provider == "fish" and not fish_key:
+        raise ConfigError("TTS_PROVIDER=fish necesita FISH_API_KEY.")
+
     llm_thinking = (env.get("LLM_THINKING") or "adaptive").strip().lower()
     if llm_thinking not in LLM_THINKING_MODES:
         raise ConfigError(f"LLM_THINKING inválido: {llm_thinking!r}. Opciones: {', '.join(LLM_THINKING_MODES)}.")
@@ -112,6 +121,8 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
         tts_provider=tts_provider,  # type: ignore[arg-type]  # validado arriba
         elevenlabs_api_key=elevenlabs_key,
         elevenlabs_voice_id=(env.get("ELEVENLABS_VOICE_ID") or "").strip() or DEFAULT_ELEVENLABS_VOICE_ID,
+        fish_api_key=fish_key,
+        fish_voice_id=(env.get("FISH_VOICE_ID") or "").strip() or DEFAULT_FISH_VOICE_ID,
         llm_model=(env.get("LLM_MODEL") or "").strip() or DEFAULT_LLM_MODEL,
         llm_thinking=llm_thinking,  # type: ignore[arg-type]  # validado arriba
         llm_cache=_flag_on_by_default(env.get("LLM_CACHE")),
