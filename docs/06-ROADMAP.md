@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-18 |
+| Última actualización | 2026-12-19 |
 | Relacionados | [Visión](01-VISION.md) · [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Plan de calidad](04-PLAN-CALIDAD.md) |
 
 Fases de Tessia v2: qué entrega cada una, cuándo se considera terminada y en qué estado va.
@@ -35,6 +35,7 @@ gantt
     Fase 0 · Bases                  :done,    f0, 2026-11-25, 2026-12-12
     Fase 1 · Agente en consola      :done,    f1, 2026-12-12, 1d
     Experimento 02 · Wake word      :done,    e2, 2026-12-14, 2026-12-18
+    Experimento 03 · TTS Fish       :done,    e3, 2026-12-19, 1d
     Fase 3 · Integraciones          :         f3, 2027-01-01, 2027-01-31
     section Hitos
     OBJ-01                          :milestone, 2026-12-31, 0d
@@ -75,6 +76,14 @@ gantt
 | Objetivo | [OBJ-02](02-SRS.md#2-objetivos-smart) / RNF-03: ≥ 90 % de detección y ≤ 1 falso despertar por cada 10 h |
 | Entregables | [`docs/experimentos/02-wake-word-tessia.md`](experimentos/02-wake-word-tessia.md) (plan escrito el 2026-12-14) · modelos de openWakeWord "Tessia" y "Oye Tessia" (respaldo) entrenados con muestras sintéticas de Piper y Kokoro |
 | Terminado cuando | Cumple las métricas, o se documenta por qué no y qué sigue. Si cumple, sustituye al preentrenado en el agente |
+
+### Experimento 03 — Fish Audio como TTS
+
+| Campo | Contenido |
+|---|---|
+| Objetivo | Medir la latencia de Fish Audio (modelo gratuito) contra ElevenLabs y Kokoro |
+| Entregables | [`docs/experimentos/03-tts-fish.md`](experimentos/03-tts-fish.md) · proveedor `fish` en la rama `experiment/fishTts` (no se integra) |
+| Resultado | Descartado (2026-12-19): primer audio ~1,060 ms (p50) contra ~240 ms de ElevenLabs, con picos de 2.5 s |
 
 ### Fase 2 — Satélite *(opcional, fuera del MVP)*
 
@@ -132,3 +141,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-15 | Experimento 02 en curso: rondas 1 y 2 entrenadas y medidas; ninguna cumple OBJ-02. |
 | 2026-12-18 | Experimento 02 cerrado: "Oye Tessia" (`oye_tessia_r4b_2`, umbral 0.7); cumple los falsos despertares y la detección en uso real (88 %) se acepta. Falta integrarlo al agente. |
 | 2026-12-18 | "Oye Tessia" integrado al agente; el modelo vive en el repo con licencia CC BY-NC-SA 4.0. |
+| 2026-12-19 | Experimento 03 (Fish Audio como TTS) cerrado: se descarta; ElevenLabs sigue como voz principal. |
