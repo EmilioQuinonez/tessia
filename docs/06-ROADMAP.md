@@ -18,7 +18,7 @@ Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([
 |---|---|---|---|
 | **0** | Bases: repo, experimento de voz y documentos | 2026-11-25 → 2026-12-12 | ✅ Completado |
 | **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-12 (meta: 2026-12-31) | ✅ Completado |
-| Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | ✅ Completado (2026-12-18): "Oye Tessia" (`oye_tessia_r4b_2`); falta integrarlo |
+| Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | ✅ Completado (2026-12-18): "Oye Tessia" (`oye_tessia_r4b_2`), integrado al agente |
 | **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
 | **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 📝 Planeado |
 | **4** | Memoria, speaker ID y perfiles de la familia | Después del MVP | 📝 Planeado |
@@ -131,3 +131,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-14 | Plan del experimento 02: se entrenan "Tessia" y "Oye Tessia"; detección medida solo con la voz de Emilio. |
 | 2026-12-15 | Experimento 02 en curso: rondas 1 y 2 entrenadas y medidas; ninguna cumple OBJ-02. |
 | 2026-12-18 | Experimento 02 cerrado: "Oye Tessia" (`oye_tessia_r4b_2`, umbral 0.7); cumple los falsos despertares y la detección en uso real (88 %) se acepta. Falta integrarlo al agente. |
+| 2026-12-18 | "Oye Tessia" integrado al agente; el modelo vive en el repo con licencia CC BY-NC-SA 4.0. |

@@ -35,10 +35,10 @@ cd agent
 uv sync                       # crea agent/.venv con Python 3.11 y todas las dependencias
 uv run pre-commit install     # hook: ruff en cada commit
 uv run tessia download-files  # una vez: modelos del detector de turnos
-uv run tessia-setup           # una vez: wake word y frases grabadas (ver abajo)
+uv run tessia-setup           # una vez: modelos base del wake word y frases grabadas (ver abajo)
 ```
 
-`tessia-setup` descarga el wake word a `models/openwakeword/` y genera con ElevenLabs el aviso sin internet,
+`tessia-setup` descarga los modelos base de openWakeWord a `models/openwakeword/` (el de "Oye Tessia" ya viene en el repo) y genera con ElevenLabs el aviso sin internet,
 las despedidas y las bienvenidas en `data/sounds/` (~320 caracteres; solo las que falten; muestra el costo y pide confirmación). Sin `ELEVENLABS_API_KEY`,
 Tessia dice esas frases con la voz local. Esos audios no se suben al repo por la licencia del plan gratuito ([ADR-19](03-ARQUITECTURA.md#adr-19--audio-de-elevenlabs-generado-en-la-instalación-fuera-del-repo)).
 
@@ -74,11 +74,11 @@ cd agent
 uv run tessia console
 ```
 
-- **Despiértala con "hey jarvis", pronunciado en inglés** ("jei yárvis"). Es el wake word temporal de la fase 1;
-  el experimento 02 entrena "Tessia". Mientras duerme, nada de lo que se dice sale de la Mac.
+- **Despiértala con "Oye Tessia"**. Funciona mejor si primero la despiertas y luego pides, en voz normal (no baja).
+  Mientras duerme, nada de lo que se dice sale de la Mac.
 - Después de responder, Tessia sigue escuchando **6 s** por si preguntas algo más, sin repetir el wake word.
   Mientras suena el aviso de un timer también escucha: basta con "ya" o "páralo".
-- Si solo dices "hey jarvis" y esperas, o solo saludas ("hola"), Tessia contesta con una bienvenida corta
+- Si solo dices "Oye Tessia" y esperas, o solo saludas ("hola"), Tessia contesta con una bienvenida corta
   y sigue escuchando.
 - Para terminar antes, despídete ("gracias, eso es todo", "nos vemos", "ya nada"): Tessia contesta con una despedida corta
   y se duerme de inmediato.
@@ -118,8 +118,8 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | Tessia no oye nada | macOS no le dio permiso de micrófono a la terminal | Ajustes del Sistema → Privacidad y seguridad → Micrófono |
 | Tessia se oye a sí misma y se interrumpe | Se usan las bocinas de la Mac o de un monitor | Usar AirPods (sin cancelación de eco por ahora) |
 | Error con `turn_detector` al arrancar | Faltan los modelos del detector de turnos | `uv run tessia download-files` |
-| `No está el modelo del wake word` | No se descargó openWakeWord | `uv run tessia-setup` |
-| No despierta con "hey jarvis" | Se pronunció en español ("ja") | Pronunciarlo en inglés: "jei yárvis" |
+| `Faltan modelos base de openWakeWord` | No se corrió `tessia-setup` | `uv run tessia-setup` |
+| No despierta con "Oye Tessia" | Voz baja o dicho muy de corrido con la petición | Decirlo en voz normal y hacer una pausa corta antes de pedir |
 
 ## 7. Historial de cambios
 
@@ -131,3 +131,4 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | 2026-12-12 | Despedidas pregrabadas en `tessia-setup` (RF-40). |
 | 2026-12-12 | Bienvenidas pregrabadas (RF-41). |
 | 2026-12-14 | Variables `LLM_THINKING` y `LLM_CACHE`. |
+| 2026-12-18 | Wake word "Oye Tessia"; `tessia-setup` solo descarga los modelos base de openWakeWord. |
