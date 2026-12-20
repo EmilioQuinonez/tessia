@@ -13,6 +13,7 @@ from livekit.plugins import elevenlabs
 from tessia.config import (
     KOKORO_VOICE,
     STT_MODEL,
+    STT_MODEL_SCRIBE,
     STT_VOCABULARY_PROMPT,
     TTS_MODEL_ELEVENLABS,
     Settings,
@@ -20,9 +21,20 @@ from tessia.config import (
 from tessia.providers.haiku_llm import HaikuLLM
 from tessia.providers.kokoro_tts import KokoroTTS
 from tessia.providers.mlx_whisper_stt import MlxWhisperSTT
+from tessia.providers.scribe_stt import SilenceSkippingScribeSTT
 
 
-def build_stt() -> stt.STT:
+def build_stt(settings: Settings) -> stt.STT:
+    """mlx-whisper (local) o Scribe en tiempo real (nube, experimento 04)."""
+    if settings.stt_provider == "scribe":
+        # Commit manual: el turno lo cierran el VAD y el detector de turnos de siempre.
+        # El silencio del wake word no se manda, para que no se cobre.
+        return SilenceSkippingScribeSTT(
+            model=STT_MODEL_SCRIBE,
+            language_code="es",
+            tag_audio_events=False,
+            api_key=settings.elevenlabs_api_key,
+        )
     return MlxWhisperSTT(STT_MODEL, STT_VOCABULARY_PROMPT)
 
 

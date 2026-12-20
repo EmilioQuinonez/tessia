@@ -51,7 +51,7 @@ def prewarm(proc: JobProcess) -> None:
     settings = load_settings()
     proc.userdata["settings"] = settings
     proc.userdata["vad"] = silero.VAD.load(min_silence_duration=VAD_MIN_SILENCE_S)
-    proc.userdata["stt"] = providers.build_stt()
+    proc.userdata["stt"] = providers.build_stt(settings)
     proc.userdata["tts"] = providers.build_tts(settings)
     proc.userdata["wake_detector"] = WakeWordDetector(
         load_model(WAKE_WORD_MODEL_PATH, WAKE_WORD_FEATURES_DIR), threshold=WAKE_WORD_THRESHOLD
