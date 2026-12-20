@@ -5,6 +5,12 @@ versiones según [SemVer](https://semver.org/lang/es/) (reglas en [convenciones 
 
 ## [Sin publicar]
 
+### Agregado
+
+- **STT en la nube opcional: ElevenLabs Scribe** (`STT_PROVIDER=scribe`, experimento 04). El turno baja ~0.9 s contra
+  mlx-whisper. No se le manda el silencio del filtro del wake word, así que con Tessia dormida no cobra.
+  Por defecto sigue mlx-whisper.
+
 ### Cambiado
 
 - **Wake word propio: "Oye Tessia"** (experimento 02), en lugar de "hey jarvis". Umbral 0.7: 0.8 falsos despertares
