@@ -134,8 +134,12 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   Con el modelo gratuito `s3-pro-free` el primer audio tarda ~1,060 ms (p50, picos de 2.5 s) contra ~240 ms de ElevenLabs;
   `latency_mode="low"` no ayuda. Su STT cobra por tiempo conectado (incluido el silencio), así que no conviene.
   El código vive solo en la rama `experiment/fishTts` (no se integra). La bienvenida ahora espera 2 s (PR #22).
+  **Experimento 04 (Scribe en vivo) cerrado** (2026-12-19, `docs/experimentos/04-stt-scribe.md`): `scribe_v3_live`
+  entrega el texto ~100 ms después del silencio del VAD (Whisper ~700 ms); en el agente, fin de turno + STT bajó ~600 ms.
+  Entendió bien los comandos, pero escribe mal "Tessia" sin keyterms. Cobra el silencio, así que en la Mac sigue Whisper;
+  queda como STT para la Pi. Código solo en la rama `experiment/scribeStt`. La API key de ElevenLabs no tiene `user_read`.
   2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
-- **En pausa** (sin número hasta que se hagan): experimento de Scribe Realtime y experimento del agente en Raspberry Pi.
+- **En pausa** (sin número hasta que se hagan): Scribe a fondo (keyterms, WER, costo dormida) y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.
 
 ## Estructura del repo
