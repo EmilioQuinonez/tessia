@@ -55,8 +55,9 @@ Un solo `.env` en la raíz ([convenciones §7](00-CONVENCIONES.md#7-variables-de
 | `LLM_MODEL` | No | `claude-haiku-5-5` | Modelo del LLM |
 | `LLM_THINKING` | No | `adaptive` | `adaptive`: Haiku piensa cuando lo necesita · `disabled`: sin thinking (más rápido; para comparar) |
 | `LLM_CACHE` | No | `1` | `1`: caché de prompts de 5 min (menos latencia y costo) · `0`: sin caché |
+| `STT_PROVIDER` | No | `whisper` | `whisper` (mlx-whisper local, $0) o `scribe` (ElevenLabs Scribe en la nube, ~0.9 s más rápido; solo cobra con Tessia despierta) |
 | `TTS_PROVIDER` | No | `kokoro` | `kokoro` (local, $0) o `elevenlabs` (nube, con Kokoro de respaldo) |
-| `ELEVENLABS_API_KEY` | Solo con `elevenlabs` | — | Clave de ElevenLabs |
+| `ELEVENLABS_API_KEY` | Solo con `elevenlabs` o `scribe` | — | Clave de ElevenLabs (con permisos de texto a voz y voz a texto) |
 | `ELEVENLABS_VOICE_ID` | No | `EXAVITQu4vr4xnSDxMaL` | Voz de ElevenLabs |
 | `TESSIA_TIMEZONE` | No | La del sistema | Zona horaria de la casa para la hora y la fecha (ej. `America/Mexico_City`) |
 | `TESSIA_DEV_LOG` | No | `0` | `1` guarda las transcripciones en `data/dev_logs/` por 7 días (RI-02) |
@@ -65,6 +66,7 @@ Un solo `.env` en la raíz ([convenciones §7](00-CONVENCIONES.md#7-variables-de
 Si falta algo obligatorio, el agente no arranca y dice qué falta.
 
 **Gasto**: con `TTS_PROVIDER=kokoro` la voz es gratis; el LLM cuesta centavos por sesión.
+Con `scribe` se gastan créditos de ElevenLabs por lo que se habla con Tessia despierta (dormida no se le manda audio).
 Con `elevenlabs` cada respuesta gasta caracteres del plan ([plan de calidad §5.1](04-PLAN-CALIDAD.md#51-la-voz-de-las-pruebas-kokoro-no-elevenlabs)).
 
 ## 4. Correr el agente
@@ -132,3 +134,4 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | 2026-12-12 | Bienvenidas pregrabadas (RF-41). |
 | 2026-12-14 | Variables `LLM_THINKING` y `LLM_CACHE`. |
 | 2026-12-18 | Wake word "Oye Tessia"; `tessia-setup` solo descarga los modelos base de openWakeWord. |
+| 2026-12-19 | Variable `STT_PROVIDER` (Scribe, experimento 04). |
