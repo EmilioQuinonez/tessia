@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | ✅ Completado (2026-12-19): **Scribe es ~600 ms más rápido que Whisper y entendió bien**; queda como STT para el servidor en la Pi. En la Mac sigue mlx-whisper |
+| Estado | ✅ Completado (2026-12-19): **con Scribe el turno baja ~0.9 s (p50) y entendió bien**; queda como STT para el servidor en la Pi. En la Mac sigue mlx-whisper |
 | Rama | `docs/experimento04Scribe` (este documento) · `experiment/scribeStt` (código, no se integra) |
 | Código | Proveedor `scribe` en `agent/` dentro de la rama `experiment/scribeStt` |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — LiveKit Agents 1.9.2 — micrófono: AirPods Pro |
@@ -143,22 +143,43 @@ Observaciones:
 - Emilio reporta que **entendió bien todos los comandos**.
 - No se pudo confirmar el costo con el uso de la cuenta (falta `user_read`); por la duración de la sesión, menos de $0.06 USD.
 
+### 11.3 Segunda ronda en vivo, con Kokoro y con ElevenLabs (2026-12-19)
+
+Emilio pidió seguir probando antes de cerrar: 3 turnos más con Kokoro y 7 con ElevenLabs v4 Turbo como voz.
+Se suman a los de §11.2. Turnos con respuesta hablada (el total no existe en las despedidas).
+
+| Combinación (p50) | Turnos | Fin de turno | LLM, primera palabra | Voz, primer audio | **Total** |
+|---|---|---|---|---|---|
+| mlx-whisper + Kokoro (referencia) | 131 | 1,321 ms | 1,265 ms | 515 ms | **3,633 ms** |
+| mlx-whisper + ElevenLabs (2026-12-12) | 3 | 1,284 ms | 1,224 ms | 238 ms | 3,614 ms |
+| **Scribe + Kokoro** | 7 | 724 ms (653–760) | 1,356 ms | 543 ms | **2,698 ms** (1,698–4,999) |
+| **Scribe + ElevenLabs** | 6 | 763 ms (750–784) | 1,253 ms | **162 ms** (153–191) | **2,498 ms** (1,604–5,708) |
+
+Observaciones:
+
+- Con 13 turnos completos, la ganancia sí se ve en el total: **−935 ms** con Kokoro y **−1,135 ms** con ElevenLabs.
+- El fin de turno con Scribe es muy estable (653–784 ms); el LLM sigue siendo lo más variable (de 432 ms a 4.1 s en un
+  turno con herramienta).
+- ElevenLabs dio el primer audio en 162 ms, menos que los 240 ms del experimento 01.
+- Límites: los turnos de Whisper son de otros días y con otras preguntas, y de Whisper + ElevenLabs solo hay 3.
+- Gasto de la ronda: ~717 caracteres de ElevenLabs (de los 20,000 al mes del plan Free) y unos minutos de Scribe.
+
 ## 12. Conclusiones y recomendación
 
 - **Veredicto: Scribe (`scribe_v3_live`) es mucho más rápido que mlx-whisper y entendió bien.** Queda como el STT para
   el servidor 24/7 en una Raspberry Pi. En la Mac **sigue mlx-whisper**: es gratis, la voz no sale de casa y, con el
   filtro actual, Scribe cobraría también mientras Tessia duerme.
 - **Respuestas a §1**:
-  - El STT deja de ser cuello de botella: el texto llega ~600 ms antes. El total debería bajar lo mismo, pero con
-    4 turnos no se alcanzó a medir (−149 ms medidos).
+  - El STT deja de ser cuello de botella: el texto llega ~600 ms antes y el total baja **~0.9 s** con Kokoro
+    (−935 ms, p50, 7 turnos) y **~1.1 s** con ElevenLabs (−1,135 ms, 6 turnos). Con solo 4 turnos (§11.2) no se veía.
   - Entiende bien los comandos; el nombre "Tessia" no, sin keyterms.
 - **Criterios de éxito**:
-  - ❓ Total del turno ≥ 400 ms menos: no concluyente (−149 ms medidos con 4 turnos; ~−600 ms esperados por etapas).
+  - ✅ Total del turno ≥ 400 ms menos: −935 ms con Kokoro y −1,135 ms con ElevenLabs (§11.3).
   - ✅ Transcripción sin errores que cambien lo pedido. ❌ "Tessia" bien escrito.
 - **Impacto**: ninguno por ahora; el stack de `CLAUDE.md` ya preveía Scribe para la Pi. Si se adopta, antes hay que
   resolver que no cobre mientras Tessia duerme (cambio al filtro del wake word, ADR-18).
 - **Pendiente, al decidir el servidor 24/7** (la parte del experimento que quedó fuera de alcance):
-  - Medir el total con ≥ 15 turnos.
+  - Medir el total con más turnos y las mismas preguntas para los dos STT.
   - Keyterms para "Tessia" y banco de WER con las grabaciones del experimento 01.
   - Costo con Tessia dormida: no mandar audio dormida o conectar al despertar, sin cortar el inicio del comando.
   - Activar `user_read` en la API key para confirmar el costo y si el STT descuenta caracteres de la voz.
