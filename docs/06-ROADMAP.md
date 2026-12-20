@@ -92,7 +92,7 @@ gantt
 |---|---|
 | Objetivo | Primera impresión en vivo de ElevenLabs Scribe (`scribe_v3_live`) contra mlx-whisper |
 | Entregables | [`docs/experimentos/04-stt-scribe.md`](experimentos/04-stt-scribe.md) · proveedor `scribe` en la rama `experiment/scribeStt` (no se integra) |
-| Resultado | 2026-12-19: el turno baja ~0.9 s (p50) y entendió bien; queda como STT para la Pi. En la Mac sigue mlx-whisper. Banco, keyterms y costo dormida, pendientes |
+| Resultado | 2026-12-19: el turno baja ~0.9 s (p50) y entendió bien; queda como STT para la Pi. En la Mac sigue mlx-whisper. Sin mandar el silencio del wake word, dormida no cobra. Banco y keyterms, pendientes |
 
 ### Fase 2 — Satélite *(opcional, fuera del MVP)*
 
@@ -127,7 +127,7 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 
 | Experimento por definir | Se retoma cuando |
 |---|---|
-| Scribe a fondo: más turnos, keyterms, WER y costo con Tessia dormida ([experimento 04 §12](experimentos/04-stt-scribe.md)) | Se decida el servidor 24/7 |
+| Scribe a fondo: más turnos, keyterms, WER y créditos por minuto ([experimento 04 §12](experimentos/04-stt-scribe.md)) | Se decida el servidor 24/7 |
 | Agente en una Raspberry Pi | Se decida comprar el servidor |
 
 ## 4. Riesgos del calendario
@@ -151,4 +151,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-18 | Experimento 02 cerrado: "Oye Tessia" (`oye_tessia_r4b_2`, umbral 0.7); cumple los falsos despertares y la detección en uso real (88 %) se acepta. Falta integrarlo al agente. |
 | 2026-12-18 | "Oye Tessia" integrado al agente; el modelo vive en el repo con licencia CC BY-NC-SA 4.0. |
 | 2026-12-19 | Experimento 03 (Fish Audio como TTS) cerrado: se descarta; ElevenLabs sigue como voz principal. |
-| 2026-12-19 | Experimento 04 (Scribe en vivo) cerrado: el turno baja ~0.9 s con Scribe; queda para el servidor en la Pi. |
+| 2026-12-19 | Experimento 04 (Scribe en vivo) cerrado: el turno baja ~0.9 s con Scribe; queda para el servidor en la Pi. Sin mandar el silencio, dormida no cobra. |
