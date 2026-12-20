@@ -18,12 +18,17 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 TtsProvider = Literal["kokoro", "elevenlabs"]
 TTS_PROVIDERS: tuple[TtsProvider, ...] = ("kokoro", "elevenlabs")
 
+SttProvider = Literal["whisper", "scribe"]
+STT_PROVIDERS: tuple[SttProvider, ...] = ("whisper", "scribe")
+
 LlmThinking = Literal["adaptive", "disabled"]
 LLM_THINKING_MODES: tuple[LlmThinking, ...] = ("adaptive", "disabled")
 
 DEFAULT_LLM_MODEL = "claude-haiku-5-5"
 DEFAULT_ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL"
 STT_MODEL = "mlx-community/whisper-large-v3-turbo"
+# ElevenLabs Scribe en tiempo real (experimento 04, rama experiment/scribeStt); cobra $0.22 USD/h, incluido el silencio
+STT_MODEL_SCRIBE = "scribe_v3_live"
 TTS_MODEL_ELEVENLABS = "eleven_v4_turbo"
 KOKORO_VOICE = "ef_dora"
 
@@ -47,6 +52,7 @@ class ConfigError(ValueError):
 @dataclass(frozen=True)
 class Settings:
     anthropic_api_key: str
+    stt_provider: SttProvider
     tts_provider: TtsProvider
     elevenlabs_api_key: str | None
     elevenlabs_voice_id: str
@@ -88,6 +94,10 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
     if not anthropic_key:
         raise ConfigError("Falta ANTHROPIC_API_KEY en el .env de la raíz.")
 
+    stt_provider = (env.get("STT_PROVIDER") or "whisper").strip().lower()
+    if stt_provider not in STT_PROVIDERS:
+        raise ConfigError(f"STT_PROVIDER inválido: {stt_provider!r}. Opciones: {', '.join(STT_PROVIDERS)}.")
+
     tts_provider = (env.get("TTS_PROVIDER") or "kokoro").strip().lower()
     if tts_provider not in TTS_PROVIDERS:
         raise ConfigError(f"TTS_PROVIDER inválido: {tts_provider!r}. Opciones: {', '.join(TTS_PROVIDERS)}.")
@@ -96,6 +106,8 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
     # RN-07: un servicio de pago solo se usa si está configurado explícitamente
     if tts_provider == "elevenlabs" and not elevenlabs_key:
         raise ConfigError("TTS_PROVIDER=elevenlabs necesita ELEVENLABS_API_KEY.")
+    if stt_provider == "scribe" and not elevenlabs_key:
+        raise ConfigError("STT_PROVIDER=scribe necesita ELEVENLABS_API_KEY.")
 
     llm_thinking = (env.get("LLM_THINKING") or "adaptive").strip().lower()
     if llm_thinking not in LLM_THINKING_MODES:
@@ -109,6 +121,7 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
 
     return Settings(
         anthropic_api_key=anthropic_key,
+        stt_provider=stt_provider,  # type: ignore[arg-type]  # validado arriba
         tts_provider=tts_provider,  # type: ignore[arg-type]  # validado arriba
         elevenlabs_api_key=elevenlabs_key,
         elevenlabs_voice_id=(env.get("ELEVENLABS_VOICE_ID") or "").strip() or DEFAULT_ELEVENLABS_VOICE_ID,

@@ -230,7 +230,7 @@ agent/
 │   ├── offline.py          # aviso sin internet (RF-27)
 │   ├── phrases.py          # frases pregrabadas: despedidas (RF-40) y bienvenidas (RF-41)
 │   ├── setup_assets.py     # `tessia-setup`: modelos base del wake word, aviso sin internet, despedidas y bienvenidas (ADR-19)
-│   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro
+│   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro; Scribe sin silencio
 │   └── tools/              # herramientas internas: clock.py (hora), timers.py; no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
 ```
@@ -286,7 +286,9 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 
 - **Contexto**: el STT es la pieza más pesada que queda en local y la más sensible al hardware.
 - **Decisión**: **mlx-whisper large-v3-turbo + prompt de vocabulario** en Apple Silicon (4.9 % WER, ~716 ms);
-  **ElevenLabs Scribe Realtime** si el servidor no tiene potencia (Raspberry Pi), pendiente de un experimento por definir (Scribe Realtime en español).
+  **ElevenLabs Scribe Realtime** (`scribe_v3_live`) si el servidor no tiene potencia (Raspberry Pi). Se elige con `STT_PROVIDER`.
+  El [experimento 04](experimentos/04-stt-scribe.md) (2026-12-19) midió el turno ~0.9 s más rápido con Scribe; para que
+  no cobre mientras Tessia duerme, no se le manda el silencio digital del filtro del wake word (ADR-18).
 - **Alternativas**: Whisper small (rápido, pero no entiende "Tessia"); Vosk (falsos positivos en la v1).
 - **Consecuencias**: hay que filtrar alucinaciones de Whisper con audio muy bajo (probabilidad de "no voz").
 
