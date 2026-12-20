@@ -37,6 +37,26 @@ def test_elevenlabs_with_key():
     assert settings.elevenlabs_api_key == "el-test"
 
 
+def test_stt_defaults_to_whisper():
+    assert load_settings(BASE_ENV).stt_provider == "whisper"
+
+
+def test_scribe_requires_elevenlabs_key():
+    with pytest.raises(ConfigError, match="ELEVENLABS_API_KEY"):
+        load_settings({**BASE_ENV, "STT_PROVIDER": "scribe"})
+
+
+def test_scribe_with_key():
+    settings = load_settings({**BASE_ENV, "STT_PROVIDER": "Scribe", "ELEVENLABS_API_KEY": "el-test"})
+
+    assert settings.stt_provider == "scribe"
+
+
+def test_unknown_stt_provider_is_rejected():
+    with pytest.raises(ConfigError, match="STT_PROVIDER"):
+        load_settings({**BASE_ENV, "STT_PROVIDER": "deepgram"})
+
+
 def test_unknown_tts_provider_is_rejected():
     with pytest.raises(ConfigError, match="TTS_PROVIDER"):
         load_settings({**BASE_ENV, "TTS_PROVIDER": "piper"})
