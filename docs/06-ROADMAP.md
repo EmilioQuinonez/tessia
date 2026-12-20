@@ -20,7 +20,7 @@ Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([
 | **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-12 (meta: 2026-12-31) | ✅ Completado |
 | Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | ✅ Completado (2026-12-18): "Oye Tessia" (`oye_tessia_r4b_2`), integrado al agente |
 | **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
-| **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 📝 Planeado |
+| **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 🚧 En curso (desde 2026-12-19): diseño del clima |
 | **4** | Memoria, speaker ID y perfiles de la familia | Después del MVP | 📝 Planeado |
 | **5** | App del teléfono y proactividad | Después del MVP | 📝 Planeado |
 
@@ -37,7 +37,7 @@ gantt
     Experimento 02 · Wake word      :done,    e2, 2026-12-14, 2026-12-18
     Experimento 03 · TTS Fish       :done,    e3, 2026-12-19, 1d
     Experimento 04 · STT Scribe     :done,    e4, 2026-12-19, 1d
-    Fase 3 · Integraciones          :         f3, 2027-01-01, 2027-01-31
+    Fase 3 · Integraciones          :active,  f3, 2026-12-19, 2027-01-31
     section Hitos
     OBJ-01                          :milestone, 2026-12-31, 0d
     OBJ-02                          :milestone, 2027-01-15, 0d
@@ -91,7 +91,7 @@ gantt
 | Campo | Contenido |
 |---|---|
 | Objetivo | Primera impresión en vivo de ElevenLabs Scribe (`scribe_v3_live`) contra mlx-whisper |
-| Entregables | [`docs/experimentos/04-stt-scribe.md`](experimentos/04-stt-scribe.md) · proveedor `scribe` en la rama `experiment/scribeStt` (no se integra) |
+| Entregables | [`docs/experimentos/04-stt-scribe.md`](experimentos/04-stt-scribe.md) · proveedor `scribe`, integrado a `develop` como opción (`STT_PROVIDER=scribe`) |
 | Resultado | 2026-12-19: el turno baja ~0.9 s (p50) y entendió bien; queda como STT para la Pi. En la Mac sigue mlx-whisper. Sin mandar el silencio del wake word, dormida no cobra. Banco y keyterms, pendientes |
 
 ### Fase 2 — Satélite *(opcional, fuera del MVP)*
@@ -108,7 +108,7 @@ gantt
 |---|---|
 | Objetivo | OBJ-04 (y OBJ-06 si se compra el foco) |
 | Requisitos | RF-16–RF-23, RF-39 · RNF-02 |
-| Orden propuesto | 1. Clima y búsqueda (herramientas internas, las más simples) · 2. Calendario (servidor MCP con CalDAV) · 3. Agente de la Mac: Apple Music, Recordatorios y RF-39 · 4. Foco Matter, si ya se compró |
+| Orden propuesto | 1. Clima ([diseño](03-ARQUITECTURA.md#44-clima-rf-16), 2026-12-19) y búsqueda (herramientas internas, las más simples) · 2. Calendario (servidor MCP con CalDAV) · 3. Agente de la Mac: Apple Music, Recordatorios y RF-39 · 4. Foco Matter, si ya se compró |
 | Terminado cuando | Todos los Must de la fase pasan su verificación |
 
 ### Cierre del MVP — 2027-01-31
@@ -152,3 +152,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-18 | "Oye Tessia" integrado al agente; el modelo vive en el repo con licencia CC BY-NC-SA 4.0. |
 | 2026-12-19 | Experimento 03 (Fish Audio como TTS) cerrado: se descarta; ElevenLabs sigue como voz principal. |
 | 2026-12-19 | Experimento 04 (Scribe en vivo) cerrado: el turno baja ~0.9 s con Scribe; queda para el servidor en la Pi. Sin mandar el silencio, dormida no cobra. |
+| 2026-12-19 | Empieza la fase 3, adelantada: diseño del clima. El código de Scribe se integró a `develop` como opción. |
