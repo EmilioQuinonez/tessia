@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | ✅ Completado (2026-12-19): **con Scribe el turno baja ~0.9 s (p50) y entendió bien**; queda como STT para el servidor en la Pi. En la Mac sigue mlx-whisper |
+| Estado | ✅ Completado (2026-12-19): **con Scribe el turno baja ~0.9 s (p50) y entendió bien**; queda como STT para el servidor en la Pi. En la Mac sigue mlx-whisper. **Sin mandar el silencio del wake word, dormida no cobra** (§11.4) |
 | Rama | `docs/experimento04Scribe` (este documento) · `experiment/scribeStt` (código, no se integra) |
 | Código | Proveedor `scribe` en `agent/` dentro de la rama `experiment/scribeStt` |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — LiveKit Agents 1.9.2 — micrófono: AirPods Pro |
@@ -27,6 +27,7 @@ Se dejan para cuando se decida el servidor 24/7 (decisión de Emilio, 2026-12-19
 - **Banco con grabaciones** (WER con las 24 grabaciones del experimento 01, varias corridas y variantes).
 - **Costo con Tessia dormida**: ya se sabe que ElevenLabs cobra el silencio (§9). Probar estrategias para no pagarlo
   (no mandar audio dormida, conectar al despertar) solo tiene sentido si se decide adoptar Scribe.
+  *Al final sí se probó la primera, a petición de Emilio (§11.4).*
 - **`scribe_v2_realtime`, keyterms y `turn_prediction`**: se prueba solo un modelo con la detección de turnos de siempre.
 - **El agente en la Raspberry Pi** y **otras voces de la familia**.
 
@@ -78,8 +79,10 @@ Si no, mlx-whisper se queda y el servidor en la Pi necesita otro STT.
 ```
 rama experiment/scribeStt (no se integra a develop)
 ├── agent/src/tessia/config.py             # STT_PROVIDER=scribe
-├── agent/src/tessia/providers/__init__.py # elevenlabs.STT con scribe_v3_live
-└── agent/tests/test_config.py
+├── agent/src/tessia/providers/__init__.py # Scribe con scribe_v3_live
+├── agent/src/tessia/providers/scribe_stt.py # no le manda el silencio del wake word (§11.4)
+├── agent/tests/test_config.py
+└── agent/tests/test_scribe_stt.py
 ```
 
 ## 9. Privacidad y costos
@@ -92,6 +95,7 @@ rama experiment/scribeStt (no se integra a develop)
 - **Costo de la prueba**: ~15 min de sesión ≈ **$0.06 USD**. El plan Free incluye horas de STT en tiempo real
   (la página dice 2.5 h en un lado y 4 h 30 min en otro), así que se espera **$0**. Tope: **$0.25 USD**.
 - No se encontró si el STT descuenta caracteres de la voz; se revisa con el uso de la cuenta (§6).
+  *Resultado: sí, el STT gasta de los mismos créditos que la voz (§11.4).*
 
 ## 10. Qué pasa con el experimento al terminar
 
@@ -164,11 +168,41 @@ Observaciones:
 - Límites: los turnos de Whisper son de otros días y con otras preguntas, y de Whisper + ElevenLabs solo hay 3.
 - Gasto de la ronda: ~717 caracteres de ElevenLabs (de los 20,000 al mes del plan Free) y unos minutos de Scribe.
 
+### 11.4 Que el silencio no cueste (2026-12-19)
+
+**Idea.** Scribe cobra por audio enviado, no por tiempo conectado. Mientras Tessia duerme, piensa o habla,
+`WakeWordGate` entrega silencio digital (puros ceros) para que los temporizadores de LiveKit sigan corriendo
+([ADR-18](../03-ARQUITECTURA.md)). Una capa delgada sobre el STT de ElevenLabs (`SilenceSkippingScribeSTT`) **no le manda
+a Scribe los frames que son puros ceros**. El VAD de LiveKit los sigue recibiendo, así que los turnos no cambian.
+Un micrófono real nunca da ceros exactos, así que la voz no se pierde. La conexión no se cae: el plugin manda cada
+10 s un mensaje sin audio para mantenerla viva. Cada minuto se registra en el log cuánto se envió y cuánto se omitió.
+
+**Medición.** Con el permiso **User → Read** en la API key, `/v1/usage/character-stats` da el gasto del día por producto
+(`STT` y `TTS`, en créditos). Se leyó antes y después de cada prueba.
+
+| Prueba | Duración | Audio enviado | Créditos de STT |
+|---|---|---|---|
+| Tessia dormida, sin hablarle (micrófono de la Mac) | 23 min | 0 s (1,380 s omitidos) | **0** (385 → 385) |
+| Emilio en vivo con AirPods, Scribe + Kokoro | 8 turnos | solo con Tessia despierta | **22** (385 → 407) |
+
+Observaciones:
+
+- **Dormida no cobra nada**, ni con la conexión abierta: en 23 minutos la sesión con Scribe se abrió una sola vez y
+  nunca se reconectó. El uso se volvió a leer 4 minutos después de apagarla y siguió igual.
+- **El inicio del comando no se pierde**: Emilio probó comandos después de que Tessia estuvo dormida (hora, timer,
+  apagar la alarma, preguntas) y los entendió completos.
+- Los tiempos no cambian: fin de turno 752 ms y total **2,695 ms** (p50, 8 turnos, 1,698–4,597), parecido a §11.3.
+- **El STT gasta de los mismos créditos que la voz**: el total del mes subió lo mismo que el STT (3,693 → 3,715).
+  Los 10,000 créditos del plan Free se reparten entre las dos.
+- También se omite el silencio mientras Tessia piensa o habla, así que se cobra solo lo que se dice después de
+  "Oye Tessia" y en la ventana de seguimiento. Con ~10 min de plática al día serían ~$1.10 USD al mes (§9).
+
 ## 12. Conclusiones y recomendación
 
 - **Veredicto: Scribe (`scribe_v3_live`) es mucho más rápido que mlx-whisper y entendió bien.** Queda como el STT para
-  el servidor 24/7 en una Raspberry Pi. En la Mac **sigue mlx-whisper**: es gratis, la voz no sale de casa y, con el
-  filtro actual, Scribe cobraría también mientras Tessia duerme.
+  el servidor 24/7 en una Raspberry Pi. En la Mac **sigue mlx-whisper** por ahora: es gratis y la voz no sale de casa.
+- **El silencio ya no cuesta**: sin mandarle a Scribe el silencio del wake word, Tessia dormida gastó 0 créditos en
+  23 minutos y los comandos llegaron completos (§11.4). Así, el costo depende solo de cuánto se habla con ella.
 - **Respuestas a §1**:
   - El STT deja de ser cuello de botella: el texto llega ~600 ms antes y el total baja **~0.9 s** con Kokoro
     (−935 ms, p50, 7 turnos) y **~1.1 s** con ElevenLabs (−1,135 ms, 6 turnos). Con solo 4 turnos (§11.2) no se veía.
@@ -176,10 +210,9 @@ Observaciones:
 - **Criterios de éxito**:
   - ✅ Total del turno ≥ 400 ms menos: −935 ms con Kokoro y −1,135 ms con ElevenLabs (§11.3).
   - ✅ Transcripción sin errores que cambien lo pedido. ❌ "Tessia" bien escrito.
-- **Impacto**: ninguno por ahora; el stack de `CLAUDE.md` ya preveía Scribe para la Pi. Si se adopta, antes hay que
-  resolver que no cobre mientras Tessia duerme (cambio al filtro del wake word, ADR-18).
+- **Impacto**: ninguno por ahora; el stack de `CLAUDE.md` ya preveía Scribe para la Pi. Si se adopta, la capa que
+  omite el silencio se reescribe en `agent/` junto con el proveedor; no hace falta cambiar el filtro del wake word.
 - **Pendiente, al decidir el servidor 24/7** (la parte del experimento que quedó fuera de alcance):
   - Medir el total con más turnos y las mismas preguntas para los dos STT.
   - Keyterms para "Tessia" y banco de WER con las grabaciones del experimento 01.
-  - Costo con Tessia dormida: no mandar audio dormida o conectar al despertar, sin cortar el inicio del comando.
-  - Activar `user_read` en la API key para confirmar el costo y si el STT descuenta caracteres de la voz.
+  - Cuántos créditos cobra Scribe por minuto de audio, para estimar el plan que haría falta con la familia.
