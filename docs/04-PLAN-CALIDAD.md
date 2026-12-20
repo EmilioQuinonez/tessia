@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-12 |
+| Última actualización | 2026-12-19 |
 | Relacionados | [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Roadmap](06-ROADMAP.md) · [Convenciones](00-CONVENCIONES.md) · [Experimento 01](experimentos/01-latencia-voz.md) |
 
 Cómo se verifica que Tessia cumple el [SRS](02-SRS.md): qué se prueba, con qué herramientas, cuándo se corre
@@ -192,8 +192,10 @@ Se detalla al empezar la fase. Línea base:
 
 | Requisitos | Cómo se verifica | Tipo |
 |---|---|---|
-| RF-16, RF-17 | Respuestas grabadas de Open-Meteo y Tavily (con datos inventados); errores y tiempos de espera del servicio | Auto |
-|  | Clima de la casa y 3 ciudades contra un servicio de referencia; 10 preguntas de la semana | Manual |
+| RF-16 | Respuestas grabadas de Open-Meteo (con datos inventados) con `respx`: texto para el LLM, horas de lluvia, ciudad con más población, ciudad no encontrada, sin `TESSIA_LOCATION`, error y más de 5 s sin respuesta, caché de 10 min | Auto |
+|  | Clima de la casa y 3 ciudades contra un servicio de referencia (por ejemplo, la app del clima del iPhone); "¿cómo está el clima?", "¿va a llover hoy?", "¿mañana?", "¿y la semana?" en 1–2 oraciones | Manual |
+| RF-17 | Respuestas grabadas de Tavily (con datos inventados); errores y tiempos de espera del servicio | Auto |
+|  | 10 preguntas de la semana | Manual |
 | RF-18, RF-21, RF-22 | Servidor MCP de la Mac con osascript simulado; el caso "Mac apagada" | Auto + Manual |
 | RF-19, RF-20 | Servidor CalDAV falso; el evento solo se crea tras el "sí" (RN-01) | Auto + Manual (en un calendario de pruebas, no el real) |
 | RF-23 | Con el foco Matter, si se compra | Manual |
@@ -260,6 +262,7 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-12 | Imports siempre al inicio del módulo, con la regla `PLC0415` de ruff (§3.1). |
 | 2026-12-12 | Los tests pasan de cada `git push` a GitHub Actions en cada PR, en macOS (§4). |
 | 2026-12-12 | Verificación de RF-40 (despedida) en §6. |
+| 2026-12-19 | Fase 3 en §6: verificación de RF-16 (clima) separada de RF-17. |
 | 2026-12-12 | Verificación de RF-41 (bienvenida) en §6. |
 | 2026-12-14 | Métricas (§7): `stt_ms` se divide en `transcript_ms` (incluye el silencio del VAD) y `stt_request_ms` (solo el STT); nuevo `llm_empty_replies`; los valores inválidos de LiveKit se guardan como nulos. |
 | 2026-12-14 | Verificación de RF-03 en §6: interrumpir con el wake word y que los ruidos no corten la respuesta. |

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-12 |
+| Última actualización | 2026-12-19 |
 | Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [Experimento 01](experimentos/01-latencia-voz.md) · [Convenciones](00-CONVENCIONES.md) |
 
 Cómo está construida Tessia v2: sus piezas, cómo fluye una conversación, qué corre en cada dispositivo
@@ -231,9 +231,74 @@ agent/
 │   ├── phrases.py          # frases pregrabadas: despedidas (RF-40) y bienvenidas (RF-41)
 │   ├── setup_assets.py     # `tessia-setup`: modelos base del wake word, aviso sin internet, despedidas y bienvenidas (ADR-19)
 │   ├── providers/          # crea STT/LLM/TTS; adaptadores propios de mlx-whisper y Kokoro; Scribe sin silencio
-│   └── tools/              # herramientas internas: clock.py (hora), timers.py; no confundir con tools/ de la raíz (MCP)
+│   └── tools/              # herramientas internas: clock.py (hora), timers.py, weather.py (clima, §4.4); no confundir con tools/ de la raíz (MCP)
 └── tests/                  # pytest
 ```
+
+### 4.4 Clima (RF-16)
+
+Diseño acordado con Emilio el 2026-12-19, antes de programar. Proveedor: Open-Meteo ([ADR-17](#adr-17--clima-con-open-meteo)).
+
+**Una sola herramienta**, `get_weather(place)`, en `tools/weather.py`. `place` es opcional: si no se dice un lugar,
+se usa la ubicación de quien pregunta. La herramienta no decide qué decir: le pasa al LLM, en texto corto, el clima
+actual, las horas con lluvia y el pronóstico de 7 días, y el LLM elige qué responder según la pregunta
+("¿va a llover el sábado?", "¿llevo chamarra?"). Cuesta ~300 tokens más por consulta y evita programar cada caso.
+
+**De dónde sale la ubicación.** De la petición, no del servidor:
+
+| La petición viene de | Ubicación |
+|---|---|
+| La Mac o el servidor (consola, hoy) | `TESSIA_LOCATION` del `.env`, por ejemplo `Puebla, Puebla` (RI-04) |
+| El teléfono (fase 5) | La del teléfono: el agente se la pide al momento por RPC de LiveKit; no se rastrea |
+
+- La herramienta pide la ubicación a una pieza aparte (`LocationProvider`); hoy solo existe la del `.env`. El teléfono
+  se agrega en la fase 5 sin tocar la herramienta. Sin permiso de ubicación en el teléfono: **por definir** en la fase 5.
+- No se adivina por IP: evita otro servicio, sus errores en México (las IP suelen caer en otra ciudad) y mandar la IP a
+  un tercero. Si la laptop sale de viaje, se cambia el `.env` o se pregunta con lugar ("¿qué clima hace en Guadalajara?").
+- Sin `TESSIA_LOCATION`, Tessia arranca igual; si piden el clima sin lugar, dice que no tiene la ubicación de la casa
+  y pregunta la ciudad.
+
+**Llamadas a Open-Meteo** (gratis para uso no comercial, sin clave):
+
+1. **Buscar el lugar** (`geocoding-api.open-meteo.com/v1/search`, `language=es`, `count=10`). Acepta "ciudad, estado" si
+   el estado va completo ("Puebla, Puebla"). El orden de los resultados no está documentado: se toma el de **mayor
+   población**. La ubicación del `.env` se busca una vez y se guarda.
+2. **Pronóstico** (`api.open-meteo.com/v1/forecast`, `timezone=auto`), en una sola llamada:
+   - `current`: temperatura, sensación térmica, código del clima, viento y humedad.
+   - `hourly`: probabilidad de lluvia de las próximas 48 h, para decir **a qué hora** va a llover hoy y mañana
+     (horas seguidas con ≥ 40 % se juntan: "de 17 a 21 h").
+   - `daily` (7 días): máxima, mínima, probabilidad de lluvia máxima y código del clima.
+
+   Se guarda 10 min por lugar: una segunda pregunta sobre el clima no vuelve a llamar.
+
+**Texto para el LLM** (ejemplo; números con cifras, el LLM los dice en palabras):
+
+```
+Lugar: Puebla, Puebla, México (ubicación de la casa; ciudad de ejemplo).
+Ahora: 19 °C, nublado; sensación 17 °C; viento 8 km/h; humedad 60 %.
+Hoy, sábado 19: de 11 a 23 °C, nublado; lluvia 70 %, más probable de 17 a 21 h.
+Mañana, domingo 20: de 12 a 24 °C, soleado; lluvia 10 %.
+Lunes 21: de 12 a 25 °C, soleado; lluvia 0 %. (… hasta 7 días)
+```
+
+- Los códigos del clima (WMO) se traducen a palabras en español en la herramienta ("despejado", "llovizna", "tormenta").
+- La probabilidad de lluvia se redondea a decenas y las temperaturas a enteros, en la herramienta.
+
+**Cómo responde** (reglas en `prompts.py`; 1–2 oraciones, [ADR-03](#adr-03--streaming-de-punta-a-punta-y-respuestas-cortas)):
+
+| Pregunta | Qué dice |
+|---|---|
+| "¿Cómo está el clima?" | Cómo está ahorita y cómo sigue el día: "Ahorita hace diecinueve grados y está nublado; en la tarde sube a veintitrés y no se ve lluvia." |
+| "¿Va a llover hoy?" | Probabilidad y a qué hora: "Sí, setenta por ciento, sobre todo después de las cinco de la tarde." |
+| "¿Cómo va a estar mañana?" | Mínima, máxima, cielo y lluvia |
+| "¿Y la semana?" | **Resumen** con lo que destaca (días con lluvia, de calor), no día por día |
+| "¿Qué clima hace en Monterrey?" | Dice también el estado ("En Monterrey, Nuevo León, …"), para que se note si encontró otra ciudad |
+
+- Viento, humedad y sensación térmica solo si los preguntan o si destacan (viento fuerte, sensación ≥ 3 °C distinta).
+- La ciudad de la casa no se menciona: siempre es la misma.
+- Ciudad no encontrada: lo dice y pide que la repitan. Servicio caído o más de 5 s sin respuesta: "No pude consultar el
+  clima ahorita" ([SRS §3.6](02-SRS.md#36-supuestos-y-dependencias)).
+- Sin frase de espera ("Déjame ver…"): Open-Meteo contesta en una fracción de segundo; se revisa con las métricas.
 
 ## 5. Datos y almacenamiento
 
@@ -419,7 +484,12 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
 - **Alternativas**: OpenWeatherMap y similares (piden clave y tienen límites más bajos en el plan gratuito); búsqueda web
   (más lenta y con costo).
 - **Consecuencias**: sin costo ni registro. Si Tessia se usara de forma comercial habría que pasar a un plan de pago.
-  La ubicación de la casa va en el `.env` (RI-04); si falta, se deduce por IP.
+  Hay que dar crédito: datos de Open-Meteo con licencia CC BY 4.0 y ciudades de GeoNames (en `05-SETUP.md`, junto con el código).
+  Límites del plan gratuito (verificados el 2026-12-19 en la [página oficial](https://open-meteo.com/en/terms)):
+  menos de 10,000 llamadas al día, 5,000 por hora y 600 por minuto.
+- **Ubicación** (2026-12-19, decisión de Emilio): sale del dispositivo desde el que se habla. En la Mac o el servidor,
+  la del `.env` (`TESSIA_LOCATION`, RI-04); en el teléfono (fase 5), la del teléfono. **No se deduce por IP**: más
+  simple y sin mandar la IP a un tercero. Diseño completo en [§4.4](#44-clima-rf-16).
 
 ### ADR-18 — Wake word como filtro de la entrada de audio
 

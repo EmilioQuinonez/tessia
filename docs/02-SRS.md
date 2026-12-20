@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-12 |
+| Última actualización | 2026-12-19 |
 | Relacionados | [Visión](01-VISION.md) · [Arquitectura](03-ARQUITECTURA.md) · [Convenciones](00-CONVENCIONES.md) · [Experimento 01](experimentos/01-latencia-voz.md) |
 
 ## 1. Introducción
@@ -174,7 +174,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 
 | ID | Requisito | Prioridad | Fase | Criterio de aceptación | Origen |
 |---|---|---|---|---|---|
-| **RF-16** | Tessia da el clima actual, de hoy, de mañana y de la semana, con probabilidad de lluvia, para la casa o para cualquier ciudad que se mencione. La ubicación de la casa se configura; si no está configurada, se deduce por IP. | Must | 3 | Clima de la casa y de 3 ciudades distintas coincide con un servicio de referencia. | OBJ-04 |
+| **RF-16** | Tessia da el clima actual, el resto del día, mañana y un resumen de la semana, con probabilidad de lluvia y a qué hora es más probable, para el lugar de quien pregunta o para cualquier ciudad que se mencione. La ubicación sale del dispositivo desde el que se habla: en la Mac o el servidor, la configurada en el `.env`; en el teléfono (fase 5), la del teléfono. Si no hay ubicación, pide la ciudad. Diseño en [arquitectura §4.4](03-ARQUITECTURA.md#44-clima-rf-16). | Must | 3 | Clima de la casa y de 3 ciudades distintas coincide con un servicio de referencia, en 1–2 oraciones; de otra ciudad, menciona su estado. | OBJ-04 |
 | **RF-17** | Tessia busca en internet cuando la pregunta requiere información actual (noticias, resultados, horarios). Mientras busca, dice una frase corta ("Déjame ver…"). | Must | 3 | 10 preguntas sobre hechos de la semana se responden correctamente; las preguntas generales no disparan búsquedas. Proveedor: Tavily ([ADR-16](03-ARQUITECTURA.md#adr-16--búsqueda-web-con-tavily)). | OBJ-04 |
 
 ### 4.5 Música, calendario y recordatorios
@@ -255,8 +255,8 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 |---|---|---|---|---|
 | **RI-01** | Audio del micrófono | Micrófono | Solo en memoria mientras se procesa. **Nunca se guarda.** El audio sin wake word se descarta de inmediato. | Nadie |
 | **RI-02** | Transcripciones y respuestas | STT / LLM | En memoria durante la sesión. En los logs **solo en modo desarrollo**, en la Mac, con borrado automático a los **7 días**. | Emilio (logs de desarrollo) |
-| **RI-03** | Texto enviado a terceros | Tessia | Anthropic recibe el texto del turno; ElevenLabs, el texto de la respuesta; el servicio de búsqueda, solo la consulta; el servicio de clima, solo la ubicación. | Esos proveedores, según sus políticas |
-| **RI-04** | Ubicación de la casa | `.env` | Solo en el `.env`, **nunca en el repo**. | Tessia |
+| **RI-03** | Texto enviado a terceros | Tessia | Anthropic recibe el texto del turno; ElevenLabs, el texto de la respuesta; el servicio de búsqueda, solo la consulta; el servicio de clima, solo el nombre de la ciudad y sus coordenadas (nunca la IP de casa a propósito ni datos de la persona). | Esos proveedores, según sus políticas |
+| **RI-04** | Ubicación de la casa | `.env` (`TESSIA_LOCATION`) | Solo en el `.env`, **nunca en el repo**. La del teléfono (fase 5) se pide al momento y no se guarda. | Tessia |
 | **RI-05** | Timers | Usuario | En memoria del agente; se pierden si el agente se reinicia. | Cualquiera en casa (RN-05) |
 | **RI-06** | Calendario y recordatorios | iCloud | Viven en iCloud; Tessia no guarda copia. | Cualquiera en casa (RN-05) |
 | **RI-07** | Métricas de latencia y costo | Tessia | Locales. En producción, sin texto de la conversación. | Emilio |
@@ -299,7 +299,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 
 ### CU-04 — Consultar el clima o información actual
 
-Actor: cualquier persona. "¿Va a llover mañana?" → Tessia responde con el clima de la casa. "¿Qué clima hace en Monterrey?" → clima de esa ciudad.
+Actor: cualquier persona. "¿Va a llover mañana?" → Tessia responde con el clima del lugar de quien pregunta (en la Mac, la casa). "¿Qué clima hace en Monterrey?" → clima de esa ciudad.
 "¿Cómo quedó el partido?" → "Déjame ver…" y responde tras buscar. Alterno: el servicio no responde → lo dice. Requisitos: RF-16, RF-17.
 
 ### CU-05 — Poner música
@@ -347,3 +347,4 @@ Cómo se verifica cada requisito: [`04-PLAN-CALIDAD.md`](04-PLAN-CALIDAD.md#6-ve
 | 2026-12-14 | RF-04: el criterio es no ejecutar acciones *equivocadas*; con los AirPods los susurros se entienden bien y ejecutarlos es correcto (mediciones de Emilio). |
 | 2026-12-18 | RF-06, RF-41, RNF-03 y OBJ-02: el wake word es "Oye Tessia" (experimento 02); OBJ-02 cumple los falsos despertares y se acepta con 88 % de detección. |
 | 2026-12-18 | RF-41: la bienvenida espera 2 s en lugar de 1.5 s (pedido de Emilio). |
+| 2026-12-19 | RF-16, RI-03, RI-04 y CU-04: diseño del clima con Emilio. Resto del día por defecto, resumen de la semana y hora de la lluvia; la ubicación sale del dispositivo que pregunta (en la Mac, el `.env`) y ya no se deduce por IP. |
