@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | 📝 Planeado |
+| Estado | ✅ Completado (2026-12-19): **Scribe es ~600 ms más rápido que Whisper y entendió bien**; queda como STT para el servidor en la Pi. En la Mac sigue mlx-whisper |
 | Rama | `docs/experimento04Scribe` (este documento) · `experiment/scribeStt` (código, no se integra) |
 | Código | Proveedor `scribe` en `agent/` dentro de la rama `experiment/scribeStt` |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — LiveKit Agents 1.9.2 — micrófono: AirPods Pro |
-| Fecha de inicio | 2026-12-19 (plan) |
+| Fecha de inicio | 2026-12-19 (plan) · cierre: 2026-12-19 |
 
 ## 1. Objetivo
 
@@ -101,8 +101,64 @@ rama experiment/scribeStt (no se integra a develop)
 
 ## 11. Resultados
 
-*(Pendiente.)*
+### 11.1 Conexión con grabaciones (2026-12-19)
+
+Antes de la prueba en vivo se mandaron 4 peticiones del experimento 02 (`recordings/exp02/*/peticion/`) por el
+websocket con el plugin de LiveKit, en pedazos de 50 ms y en tiempo real, con commit al terminar el audio.
+
+| Se dijo | Scribe escribió | Texto final después del audio |
+|---|---|---|
+| "Tessia, ¿qué hora es?" | "**Grecia**, ¿qué hora es?" | 97 ms |
+| "Tessia, pon un timer de cinco minutos" | "**Te decía**, pon un timer de cinco minutos." | 88 ms |
+| "Tessia, ¿cómo va a estar el clima?" | "**Eh, ya**, ¿cómo va a estar el clima?" | 95 ms |
+| "Oye Tessia, ¿qué hora es?" | "Oye, **Tania**, ¿qué hora es?" | 87 ms |
+
+Observaciones:
+
+- El primer intento falló con `auth_error`: la API key no tenía el permiso de Speech to Text. Emilio lo activó en el
+  panel de ElevenLabs. La key tampoco tiene `user_read`, así que no se pudo leer el uso de la cuenta (§6, paso 2).
+- El texto final llega en ~90 ms (Whisper: 716 ms en el experimento 01). Los comandos salen bien; **el nombre "Tessia"
+  sale mal las 4 veces**. Whisper lo escribe bien por el prompt de vocabulario; en Scribe el equivalente son los
+  keyterms (+$0.05 USD/h), que no se probaron.
+
+### 11.2 Prueba en vivo en el agente (2026-12-19)
+
+5 turnos con `STT_PROVIDER=scribe` y Kokoro como voz (4 con respuesta hablada; el quinto fue la despedida).
+Referencia: los 180 turnos de mlx-whisper con Kokoro del 2026-12-12 al 2026-12-18 en `data/metrics/`.
+
+| Métrica (p50) | mlx-whisper | **Scribe** | Diferencia |
+|---|---|---|---|
+| Fin de turno (`eou_ms`) | 1,321 ms | **718 ms** (653–758) | **−603 ms** |
+| Texto listo desde la última palabra (`transcript_ms`) | 1,262 ms | **653 ms** (556–674) | **−609 ms** |
+| LLM, primera palabra | 1,265 ms | 1,345 ms (551–1,798) | ≈ |
+| Voz, primer audio | 515 ms | 551 ms | ≈ |
+| **Total del turno** | 3,633 ms | **3,484 ms** (2,497–4,999) | −149 ms |
+
+Observaciones:
+
+- `transcript_ms` incluye los 0.55 s de silencio del VAD: Scribe entrega el texto ~100 ms después, igual que en §11.1.
+- La ganancia de ~600 ms no se ve en el total porque el LLM varió de 0.55 a 1.8 s y 3 de los turnos usaron herramientas
+  (una segunda vuelta al LLM). Con 4 turnos completos esa variación la tapa. Como nada más cambió, la ganancia
+  esperada en el total es **~600 ms**, pero es una deducción, no una medición.
+- Emilio reporta que **entendió bien todos los comandos**.
+- No se pudo confirmar el costo con el uso de la cuenta (falta `user_read`); por la duración de la sesión, menos de $0.06 USD.
 
 ## 12. Conclusiones y recomendación
 
-*(Pendiente.)*
+- **Veredicto: Scribe (`scribe_v3_live`) es mucho más rápido que mlx-whisper y entendió bien.** Queda como el STT para
+  el servidor 24/7 en una Raspberry Pi. En la Mac **sigue mlx-whisper**: es gratis, la voz no sale de casa y, con el
+  filtro actual, Scribe cobraría también mientras Tessia duerme.
+- **Respuestas a §1**:
+  - El STT deja de ser cuello de botella: el texto llega ~600 ms antes. El total debería bajar lo mismo, pero con
+    4 turnos no se alcanzó a medir (−149 ms medidos).
+  - Entiende bien los comandos; el nombre "Tessia" no, sin keyterms.
+- **Criterios de éxito**:
+  - ❓ Total del turno ≥ 400 ms menos: no concluyente (−149 ms medidos con 4 turnos; ~−600 ms esperados por etapas).
+  - ✅ Transcripción sin errores que cambien lo pedido. ❌ "Tessia" bien escrito.
+- **Impacto**: ninguno por ahora; el stack de `CLAUDE.md` ya preveía Scribe para la Pi. Si se adopta, antes hay que
+  resolver que no cobre mientras Tessia duerme (cambio al filtro del wake word, ADR-18).
+- **Pendiente, al decidir el servidor 24/7** (la parte del experimento que quedó fuera de alcance):
+  - Medir el total con ≥ 15 turnos.
+  - Keyterms para "Tessia" y banco de WER con las grabaciones del experimento 01.
+  - Costo con Tessia dormida: no mandar audio dormida o conectar al despertar, sin cortar el inicio del comando.
+  - Activar `user_read` en la API key para confirmar el costo y si el STT descuenta caracteres de la voz.
