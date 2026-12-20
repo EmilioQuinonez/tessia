@@ -138,7 +138,7 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   entrega el texto ~100 ms después del silencio del VAD (Whisper ~700 ms); en el agente, el turno bajó ~0.9 s (p50) y ~1.1 s con ElevenLabs.
   Entendió bien los comandos, pero escribe mal "Tessia" sin keyterms. Queda como STT para la Pi; en la Mac sigue Whisper.
   **El silencio no cuesta** si no se le manda a Scribe el silencio del wake word (puros ceros): 0 créditos en 23 min dormida,
-  comandos completos (§11.4). El STT gasta de los mismos créditos que la voz. Código solo en la rama `experiment/scribeStt`.
+  comandos completos (§11.4). El STT gasta de los mismos créditos que la voz. **Integrado a `develop` como opción** (`STT_PROVIDER=scribe`; por defecto `whisper`).
   La API key de ElevenLabs ya tiene `user_read`: el gasto por producto sale de `/v1/usage/character-stats`.
   2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
 - **En pausa** (sin número hasta que se hagan): Scribe a fondo (keyterms, WER, créditos por minuto) y experimento del agente en Raspberry Pi.

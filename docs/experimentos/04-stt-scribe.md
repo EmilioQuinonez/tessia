@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Estado | ✅ Completado (2026-12-19): **con Scribe el turno baja ~0.9 s (p50) y entendió bien**; queda como STT para el servidor en la Pi. En la Mac sigue mlx-whisper. **Sin mandar el silencio del wake word, dormida no cobra** (§11.4) |
-| Rama | `docs/experimento04Scribe` (este documento) · `experiment/scribeStt` (código, no se integra) |
-| Código | Proveedor `scribe` en `agent/` dentro de la rama `experiment/scribeStt` |
+| Rama | `docs/experimento04Scribe` (documento y código; el código viene de `experiment/scribeStt`) |
+| Código | Proveedor `scribe` en `agent/`, **integrado a `develop`** como opción (`STT_PROVIDER=scribe`; por defecto sigue `whisper`) |
 | Equipo de pruebas | MacBook Pro M3 Pro, 18 GB, macOS — Python 3.11 — LiveKit Agents 1.9.2 — micrófono: AirPods Pro |
 | Fecha de inicio | 2026-12-19 (plan) · cierre: 2026-12-19 |
 
@@ -77,7 +77,7 @@ Si no, mlx-whisper se queda y el servidor en la Pi necesita otro STT.
 ## 8. Organización del código
 
 ```
-rama experiment/scribeStt (no se integra a develop)
+se integra a develop como opción (por defecto sigue mlx-whisper)
 ├── agent/src/tessia/config.py             # STT_PROVIDER=scribe
 ├── agent/src/tessia/providers/__init__.py # Scribe con scribe_v3_live
 ├── agent/src/tessia/providers/scribe_stt.py # no le manda el silencio del wake word (§11.4)
@@ -102,6 +102,8 @@ rama experiment/scribeStt (no se integra a develop)
 - Este documento se queda como registro.
 - La rama `experiment/scribeStt` se conserva sin integrar, como la de Fish. Si Scribe se adopta después, el proveedor
   se reescribe en `agent/` con tests en una rama `feature/…`.
+- *Cambio al cerrar (decisión de Emilio, 2026-12-19)*: el código sí se integra a `develop`, porque ya está en `agent/`
+  con tests, no cambia nada si no se elige (`STT_PROVIDER=whisper` por defecto) y deja a Scribe listo para la Pi.
 
 ## 11. Resultados
 
@@ -210,8 +212,9 @@ Observaciones:
 - **Criterios de éxito**:
   - ✅ Total del turno ≥ 400 ms menos: −935 ms con Kokoro y −1,135 ms con ElevenLabs (§11.3).
   - ✅ Transcripción sin errores que cambien lo pedido. ❌ "Tessia" bien escrito.
-- **Impacto**: ninguno por ahora; el stack de `CLAUDE.md` ya preveía Scribe para la Pi. Si se adopta, la capa que
-  omite el silencio se reescribe en `agent/` junto con el proveedor; no hace falta cambiar el filtro del wake word.
+- **Impacto**: el proveedor `scribe` (con la capa que omite el silencio) se integra a `develop` como opción
+  (`STT_PROVIDER=scribe`); por defecto sigue mlx-whisper. No hace falta cambiar el filtro del wake word (ADR-18).
+  El stack de `CLAUDE.md` ya preveía Scribe para la Pi; se actualiza ADR-04.
 - **Pendiente, al decidir el servidor 24/7** (la parte del experimento que quedó fuera de alcance):
   - Medir el total con más turnos y las mismas preguntas para los dos STT.
   - Keyterms para "Tessia" y banco de WER con las grabaciones del experimento 01.
