@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-19 |
+| Última actualización | 2026-12-22 |
 | Relacionados | [Visión](01-VISION.md) · [Arquitectura](03-ARQUITECTURA.md) · [Convenciones](00-CONVENCIONES.md) · [Experimento 01](experimentos/01-latencia-voz.md) |
 
 ## 1. Introducción
@@ -255,7 +255,7 @@ Fase: **1** = agente en consola · **2** = satélite (**opcional**, fuera del MV
 |---|---|---|---|---|
 | **RI-01** | Audio del micrófono | Micrófono | Solo en memoria mientras se procesa. **Nunca se guarda.** El audio sin wake word se descarta de inmediato. | Nadie |
 | **RI-02** | Transcripciones y respuestas | STT / LLM | En memoria durante la sesión. En los logs **solo en modo desarrollo**, en la Mac, con borrado automático a los **7 días**. | Emilio (logs de desarrollo) |
-| **RI-03** | Texto enviado a terceros | Tessia | Anthropic recibe el texto del turno; ElevenLabs, el texto de la respuesta; el servicio de búsqueda, solo la consulta; el servicio de clima, solo el nombre de la ciudad y sus coordenadas (nunca la IP de casa a propósito ni datos de la persona). | Esos proveedores, según sus políticas |
+| **RI-03** | Texto enviado a terceros | Tessia | Anthropic recibe el texto del turno; ElevenLabs, el texto de la respuesta; el servicio de búsqueda, solo la consulta; el servicio de clima, solo el nombre de la ciudad o sus coordenadas, sin datos de la persona. Todos ven la IP de la conexión, como cualquier servidor; no se usa para ubicar a nadie. | Esos proveedores, según sus políticas |
 | **RI-04** | Ubicación de la casa | `.env` (`TESSIA_LOCATION`) | Solo en el `.env`, **nunca en el repo**. La del teléfono (fase 5) se pide al momento y no se guarda. | Tessia |
 | **RI-05** | Timers | Usuario | En memoria del agente; se pierden si el agente se reinicia. | Cualquiera en casa (RN-05) |
 | **RI-06** | Calendario y recordatorios | iCloud | Viven en iCloud; Tessia no guarda copia. | Cualquiera en casa (RN-05) |

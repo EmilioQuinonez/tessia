@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-19 |
+| Última actualización | 2026-12-22 |
 | Relacionados | [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Roadmap](06-ROADMAP.md) · [Convenciones](00-CONVENCIONES.md) · [Experimento 01](experimentos/01-latencia-voz.md) |
 
 Cómo se verifica que Tessia cumple el [SRS](02-SRS.md): qué se prueba, con qué herramientas, cuándo se corre
@@ -192,8 +192,8 @@ Se detalla al empezar la fase. Línea base:
 
 | Requisitos | Cómo se verifica | Tipo |
 |---|---|---|
-| RF-16 | Respuestas grabadas de Open-Meteo (con datos inventados) con `respx`: texto para el LLM, horas de lluvia, ciudad con más población, ciudad no encontrada, sin `TESSIA_LOCATION`, error y más de 5 s sin respuesta, caché de 10 min | Auto |
-|  | Clima de la casa y 3 ciudades contra un servicio de referencia (por ejemplo, la app del clima del iPhone); "¿cómo está el clima?", "¿va a llover hoy?", "¿mañana?", "¿y la semana?" en 1–2 oraciones | Manual |
+| RF-16 | Respuestas grabadas de Open-Meteo (con datos inventados) con `respx`: texto para el LLM, horas de lluvia, lluvia de hoy sin contar las horas que ya pasaron, ciudad con estado o país, varios resultados (mayor población), ciudad no encontrada, sin `TESSIA_LOCATION`, error y más de 5 s sin respuesta, caché de 10 min | Auto |
+|  | Clima de la casa y 3 ciudades (una con nombre repetido, como La Paz) contra un servicio de referencia (por ejemplo, la app del clima del iPhone); "¿cómo está el clima?", "¿va a llover hoy?", "¿mañana?", "¿y la semana?" en 1–2 oraciones | Manual |
 | RF-17 | Respuestas grabadas de Tavily (con datos inventados); errores y tiempos de espera del servicio | Auto |
 |  | 10 preguntas de la semana | Manual |
 | RF-18, RF-21, RF-22 | Servidor MCP de la Mac con osascript simulado; el caso "Mac apagada" | Auto + Manual |

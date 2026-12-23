@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-19 |
+| Última actualización | 2026-12-22 |
 | Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [Experimento 01](experimentos/01-latencia-voz.md) · [Convenciones](00-CONVENCIONES.md) |
 
 Cómo está construida Tessia v2: sus piezas, cómo fluye una conversación, qué corre en cada dispositivo
@@ -253,21 +253,26 @@ actual, las horas con lluvia y el pronóstico de 7 días, y el LLM elige qué re
 
 - La herramienta pide la ubicación a una pieza aparte (`LocationProvider`); hoy solo existe la del `.env`. El teléfono
   se agrega en la fase 5 sin tocar la herramienta. Sin permiso de ubicación en el teléfono: **por definir** en la fase 5.
-- No se adivina por IP: evita otro servicio, sus errores en México (las IP suelen caer en otra ciudad) y mandar la IP a
-  un tercero. Si la laptop sale de viaje, se cambia el `.env` o se pregunta con lugar ("¿qué clima hace en Guadalajara?").
+- No se adivina por IP: evita depender de un servicio de geolocalización y sus errores (la IP puede caer en otra
+  ciudad). Si la laptop sale de viaje, se cambia el `.env` o se pregunta con lugar ("¿qué clima hace en Guadalajara?").
 - Sin `TESSIA_LOCATION`, Tessia arranca igual; si piden el clima sin lugar, dice que no tiene la ubicación de la casa
   y pregunta la ciudad.
 
 **Llamadas a Open-Meteo** (gratis para uso no comercial, sin clave):
 
 1. **Buscar el lugar** (`geocoding-api.open-meteo.com/v1/search`, `language=es`, `count=10`). Acepta "ciudad, estado" si
-   el estado va completo ("Puebla, Puebla"). El orden de los resultados no está documentado: se toma el de **mayor
-   población**. La ubicación del `.env` se busca una vez y se guarda.
+   el estado va completo ("Puebla, Puebla"). **El LLM manda siempre la ciudad con su estado o país**
+   ("La Paz, Baja California Sur"; "CDMX" → "Ciudad de México, México") y, si hay duda, prefiere México. Si aun así hay
+   varios resultados, se toma el de mayor población (el orden no está documentado). La población sola no basta: "La Paz"
+   daba Bolivia y "Córdoba", Argentina. Con estado o país, 13 de 13 búsquedas dieron el lugar correcto (2026-12-22).
+   La ubicación del `.env` se busca una vez, al arrancar, y se guarda; si falla, se reintenta en la primera pregunta.
 2. **Pronóstico** (`api.open-meteo.com/v1/forecast`, `timezone=auto`), en una sola llamada:
    - `current`: temperatura, sensación térmica, código del clima, viento y humedad.
    - `hourly`: probabilidad de lluvia de las próximas 48 h, para decir **a qué hora** va a llover hoy y mañana
      (horas seguidas con ≥ 40 % se juntan: "de 17 a 21 h").
    - `daily` (7 días): máxima, mínima, probabilidad de lluvia máxima y código del clima.
+   - La lluvia de **hoy** se calcula solo con las horas que faltan del día (`hourly`): la diaria incluye las que ya
+     pasaron y, si llovió en la mañana, en la noche seguiría diciendo "70 %".
 
    Se guarda 10 min por lugar: una segunda pregunta sobre el clima no vuelve a llamar.
 
@@ -276,7 +281,7 @@ actual, las horas con lluvia y el pronóstico de 7 días, y el LLM elige qué re
 ```
 Lugar: Puebla, Puebla, México (ubicación de la casa; ciudad de ejemplo).
 Ahora: 19 °C, nublado; sensación 17 °C; viento 8 km/h; humedad 60 %.
-Hoy, sábado 19: de 11 a 23 °C, nublado; lluvia 70 %, más probable de 17 a 21 h.
+Hoy, sábado 19: de 11 a 23 °C, nublado; lluvia en lo que queda del día 70 %, más probable de 17 a 21 h.
 Mañana, domingo 20: de 12 a 24 °C, soleado; lluvia 10 %.
 Lunes 21: de 12 a 25 °C, soleado; lluvia 0 %. (… hasta 7 días)
 ```
@@ -292,13 +297,15 @@ Lunes 21: de 12 a 25 °C, soleado; lluvia 0 %. (… hasta 7 días)
 | "¿Va a llover hoy?" | Probabilidad y a qué hora: "Sí, setenta por ciento, sobre todo después de las cinco de la tarde." |
 | "¿Cómo va a estar mañana?" | Mínima, máxima, cielo y lluvia |
 | "¿Y la semana?" | **Resumen** con lo que destaca (días con lluvia, de calor), no día por día |
-| "¿Qué clima hace en Monterrey?" | Dice también el estado ("En Monterrey, Nuevo León, …"), para que se note si encontró otra ciudad |
+| "¿Qué clima hace en Monterrey?" | Dice también el estado ("En Monterrey, Nuevo León, …"), para que se note si encontró otra ciudad. Usa el nombre que dijo la persona, no el del servicio ("Querétaro", aunque regrese "Aeropuerto Intercontinental de Querétaro") |
 
 - Viento, humedad y sensación térmica solo si los preguntan o si destacan (viento fuerte, sensación ≥ 3 °C distinta).
 - La ciudad de la casa no se menciona: siempre es la misma.
 - Ciudad no encontrada: lo dice y pide que la repitan. Servicio caído o más de 5 s sin respuesta: "No pude consultar el
   clima ahorita" ([SRS §3.6](02-SRS.md#36-supuestos-y-dependencias)).
-- Sin frase de espera ("Déjame ver…"): Open-Meteo contesta en una fracción de segundo; se revisa con las métricas.
+- Sin frase de espera ("Déjame ver…") por ahora; se revisa con las métricas. Medido el 2026-12-22 desde la Mac (pocas
+  llamadas): pronóstico ~0.4 s; buscar una ciudad, ~0.9 s la primera vez y ~0.2 s con la conexión ya abierta. Por eso se
+  reutiliza la conexión: la casa cuesta ~0.4 s y otra ciudad, hasta ~1.3 s.
 
 ## 5. Datos y almacenamiento
 
@@ -489,7 +496,8 @@ Formato: contexto → decisión → alternativas descartadas → consecuencias.
   menos de 10,000 llamadas al día, 5,000 por hora y 600 por minuto.
 - **Ubicación** (2026-12-19, decisión de Emilio): sale del dispositivo desde el que se habla. En la Mac o el servidor,
   la del `.env` (`TESSIA_LOCATION`, RI-04); en el teléfono (fase 5), la del teléfono. **No se deduce por IP**: más
-  simple y sin mandar la IP a un tercero. Diseño completo en [§4.4](#44-clima-rf-16).
+  simple y sin un servicio de geolocalización (Open-Meteo ve la IP, como cualquier servidor al que se conecta la Mac,
+  pero no se usa para ubicar a nadie). Diseño completo en [§4.4](#44-clima-rf-16).
 
 ### ADR-18 — Wake word como filtro de la entrada de audio
 
