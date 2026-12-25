@@ -140,7 +140,11 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
   **El silencio no cuesta** si no se le manda a Scribe el silencio del wake word (puros ceros): 0 créditos en 23 min dormida,
   comandos completos (§11.4). El STT gasta de los mismos créditos que la voz. **Integrado a `develop` como opción** (`STT_PROVIDER=scribe`; por defecto `whisper`).
   La API key de ElevenLabs ya tiene `user_read`: el gasto por producto sale de `/v1/usage/character-stats`.
-  2. Fase 3: clima y búsqueda primero (herramientas internas), luego calendario, agente de la Mac y foco.
+  2. **Fase 3 en curso** (adelantada, desde 2026-12-19): clima y búsqueda primero (herramientas internas), luego calendario,
+     agente de la Mac y foco. **Diseño del clima** acordado (arquitectura §4.4, ADR-17, RF-16): una herramienta `get_weather`
+     que le pasa al LLM clima actual, horas con lluvia y 7 días; responde cómo está y cómo sigue el día, la semana en resumen.
+     **La ubicación sale del dispositivo que pregunta**: en la Mac, `TESSIA_LOCATION` del `.env` (por ejemplo "Puebla, Puebla");
+     en el teléfono (fase 5), la del teléfono. **Sin geolocalización por IP** (decisión de Emilio).
 - **En pausa** (sin número hasta que se hagan): Scribe a fondo (keyterms, WER, créditos por minuto) y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.
 
