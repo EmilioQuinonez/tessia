@@ -145,6 +145,12 @@ Latencia medida (etapa B): **~2.0–2.5 s** desde la última palabra; se percibe
      que le pasa al LLM clima actual, horas con lluvia y 7 días; responde cómo está y cómo sigue el día, la semana en resumen.
      **La ubicación sale del dispositivo que pregunta**: en la Mac, `TESSIA_LOCATION` del `.env` (por ejemplo "Puebla, Puebla");
      en el teléfono (fase 5), la del teléfono. **Sin geolocalización por IP** (decisión de Emilio).
+     **Clima programado** (2026-12-24, rama `feature/weatherTool`, `tools/weather.py`): lo de hoy se calcula solo con las horas
+     que faltan. En vivo con Whisper y Kokoro, 5 consultas: p50 5.4 s (4.6 s sin la primera); Emilio lo aceptó por ahora.
+     **Pendiente en otra rama, cuando Emilio diga**: (a) el caché del clima usa `time.monotonic`, que en macOS se detiene
+     con la Mac dormida (puede dar un clima viejo al despertarla); (b) el historial de la conversación nunca se borra:
+     propuesta, empezar de cero tras 30 min sin hablarle. Mientras tanto, reiniciar Tessia cada día.
+     Sigue: búsqueda con Tavily (RF-17), que incluye platicar cómo suena "Déjame ver…".
 - **En pausa** (sin número hasta que se hagan): Scribe a fondo (keyterms, WER, créditos por minuto) y experimento del agente en Raspberry Pi.
 - Aún no existen: `tools/`, `dashboard/` ni `infra/`.
 

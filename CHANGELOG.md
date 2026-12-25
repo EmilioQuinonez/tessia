@@ -7,6 +7,8 @@ versiones según [SemVer](https://semver.org/lang/es/) (reglas en [convenciones 
 
 ### Agregado
 
+- **Clima** (RF-16) con Open-Meteo: cómo está ahorita, lo que queda del día, mañana y la semana, con la hora en que es más
+  probable que llueva. Para la casa (`TESSIA_LOCATION` en el `.env`) o cualquier ciudad que se mencione.
 - **STT en la nube opcional: ElevenLabs Scribe** (`STT_PROVIDER=scribe`, experimento 04). El turno baja ~0.9 s contra
   mlx-whisper. No se le manda el silencio del filtro del wake word, así que con Tessia dormida no cobra.
   Por defecto sigue mlx-whisper.
