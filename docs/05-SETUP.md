@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-12 |
+| Última actualización | 2026-12-24 |
 | Relacionados | [Arquitectura](03-ARQUITECTURA.md) · [Plan de calidad](04-PLAN-CALIDAD.md) · [Roadmap](06-ROADMAP.md) |
 
 Cómo instalar y correr Tessia en la Mac de desarrollo. Hoy solo existe el **agente de voz en consola** (`agent/`);
@@ -60,6 +60,7 @@ Un solo `.env` en la raíz ([convenciones §7](00-CONVENCIONES.md#7-variables-de
 | `ELEVENLABS_API_KEY` | Solo con `elevenlabs` o `scribe` | — | Clave de ElevenLabs (con permisos de texto a voz y voz a texto) |
 | `ELEVENLABS_VOICE_ID` | No | `EXAVITQu4vr4xnSDxMaL` | Voz de ElevenLabs |
 | `TESSIA_TIMEZONE` | No | La del sistema | Zona horaria de la casa para la hora y la fecha (ej. `America/Mexico_City`) |
+| `TESSIA_LOCATION` | No | — | Ciudad de la casa para el clima, con el estado completo (ej. `Puebla, Puebla`). Sin ella, Tessia pregunta la ciudad |
 | `TESSIA_DEV_LOG` | No | `0` | `1` guarda las transcripciones en `data/dev_logs/` por 7 días (RI-02) |
 | `TESSIA_DATA_DIR` | No | `data/` en la raíz | Dónde van las métricas y los logs |
 
@@ -93,7 +94,8 @@ uv run tessia console
   | Un golpe corto y suave | Recibió tu frase y está pensando |
   | Dos notas bajando | Dejó de escuchar; hay que volver a decir el wake word |
   | Cuatro notas subiendo | Terminó un timer |
-- Qué puedes pedirle hoy: conversar, la hora y la fecha, y timers ("pon un timer de 10 minutos para la pasta",
+- Qué puedes pedirle hoy: conversar, la hora y la fecha, el clima de la casa o de otra ciudad ("¿va a llover hoy?",
+  "¿qué clima hace en Monterrey?"), y timers ("pon un timer de 10 minutos para la pasta",
   "¿cuánto le falta a la pasta?", "cancela todos los timers"). Cuando suena un aviso, "ya" lo detiene.
 - `Ctrl+C` para salir.
 - Cada turno se registra en `data/metrics/AAAA-MM-DD.jsonl` ([plan de calidad §7](04-PLAN-CALIDAD.md#7-métricas)).
@@ -123,7 +125,13 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | `Faltan modelos base de openWakeWord` | No se corrió `tessia-setup` | `uv run tessia-setup` |
 | No despierta con "Oye Tessia" | Voz baja o dicho muy de corrido con la petición | Decirlo en voz normal y hacer una pausa corta antes de pedir |
 
-## 7. Historial de cambios
+## 7. Créditos de datos
+
+- **Clima**: [Open-Meteo](https://open-meteo.com/), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Tessia redondea los datos y los resume. Gratis solo para uso no comercial ([ADR-17](03-ARQUITECTURA.md#adr-17--clima-con-open-meteo)).
+- **Ciudades**: [GeoNames](https://www.geonames.org/), a través de Open-Meteo.
+
+## 8. Historial de cambios
 
 | Fecha | Cambio |
 |---|---|
@@ -135,3 +143,4 @@ El hook de pre-commit corre ruff solo en cada commit, y GitHub Actions corre ruf
 | 2026-12-14 | Variables `LLM_THINKING` y `LLM_CACHE`. |
 | 2026-12-18 | Wake word "Oye Tessia"; `tessia-setup` solo descarga los modelos base de openWakeWord. |
 | 2026-12-19 | Variable `STT_PROVIDER` (Scribe, experimento 04). |
+| 2026-12-24 | Clima: variable `TESSIA_LOCATION` y créditos de Open-Meteo y GeoNames (§7). |

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-19 |
+| Última actualización | 2026-12-24 |
 | Relacionados | [Visión](01-VISION.md) · [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Plan de calidad](04-PLAN-CALIDAD.md) |
 
 Fases de Tessia v2: qué entrega cada una, cuándo se considera terminada y en qué estado va.
@@ -20,7 +20,7 @@ Fechas acordadas el 2026-12-11 con una dedicación de **≥ 10 h por semana** ([
 | **1** | Agente en consola: conversación, wake word preentrenado, hora y timers | 2026-12-12 (meta: 2026-12-31) | ✅ Completado |
 | Exp. 02 | Wake word propio "Tessia" (en paralelo a la fase 1) | 2027-01-15 | ✅ Completado (2026-12-18): "Oye Tessia" (`oye_tessia_r4b_2`), integrado al agente |
 | **2** | *(Opcional, fuera del MVP)* Un satélite en un cuarto | 3 semanas después de comprar el hardware | 📝 Planeado (sujeto a compra) |
-| **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 🚧 En curso (desde 2026-12-19): diseño del clima |
+| **3** | Integraciones: clima, búsqueda, música, calendario, recordatorios y luces | 2027-01-31 | 🚧 En curso (desde 2026-12-19): clima hecho; sigue la búsqueda |
 | **4** | Memoria, speaker ID y perfiles de la familia | Después del MVP | 📝 Planeado |
 | **5** | App del teléfono y proactividad | Después del MVP | 📝 Planeado |
 
@@ -153,3 +153,4 @@ Sin número hasta que se hagan ([convenciones §2](00-CONVENCIONES.md#2-nombres-
 | 2026-12-19 | Experimento 03 (Fish Audio como TTS) cerrado: se descarta; ElevenLabs sigue como voz principal. |
 | 2026-12-19 | Experimento 04 (Scribe en vivo) cerrado: el turno baja ~0.9 s con Scribe; queda para el servidor en la Pi. Sin mandar el silencio, dormida no cobra. |
 | 2026-12-19 | Empieza la fase 3, adelantada: diseño del clima. El código de Scribe se integró a `develop` como opción. |
+| 2026-12-24 | Clima (RF-16) programado y probado en vivo. |

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-22 |
+| Última actualización | 2026-12-24 |
 | Relacionados | [`CLAUDE.md`](../CLAUDE.md) · [Experimento 01](experimentos/01-latencia-voz.md) · [Convenciones](00-CONVENCIONES.md) |
 
 Cómo está construida Tessia v2: sus piezas, cómo fluye una conversación, qué corre en cada dispositivo
@@ -268,22 +268,24 @@ actual, las horas con lluvia y el pronóstico de 7 días, y el LLM elige qué re
    La ubicación del `.env` se busca una vez, al arrancar, y se guarda; si falla, se reintenta en la primera pregunta.
 2. **Pronóstico** (`api.open-meteo.com/v1/forecast`, `timezone=auto`), en una sola llamada:
    - `current`: temperatura, sensación térmica, código del clima, viento y humedad.
-   - `hourly`: probabilidad de lluvia de las próximas 48 h, para decir **a qué hora** va a llover hoy y mañana
-     (horas seguidas con ≥ 40 % se juntan: "de 17 a 21 h").
+   - `hourly`: temperatura, código del clima y probabilidad de lluvia de las próximas 48 h, para decir **a qué hora** va
+     a llover hoy y mañana (horas seguidas con ≥ 40 % se juntan: "de 17 a 21 h"). Cada dato de lluvia cubre la hora
+     **anterior**: el de las 18:00 es de 17 a 18 h.
    - `daily` (7 días): máxima, mínima, probabilidad de lluvia máxima y código del clima.
-   - La lluvia de **hoy** se calcula solo con las horas que faltan del día (`hourly`): la diaria incluye las que ya
-     pasaron y, si llovió en la mañana, en la noche seguiría diciendo "70 %".
+   - Lo de **hoy** (temperaturas, cielo y lluvia) se calcula solo con las horas que faltan del día (`hourly`): el dato
+     diario incluye las que ya pasaron. Ejemplo real (2026-12-24, 22:30): el diario decía "llovizna, de 12 a 23 °C" y lo
+     que quedaba del día era "parcialmente nublado, de 13 a 14 °C".
 
    Se guarda 10 min por lugar: una segunda pregunta sobre el clima no vuelve a llamar.
 
 **Texto para el LLM** (ejemplo; números con cifras, el LLM los dice en palabras):
 
 ```
-Lugar: Puebla, Puebla, México (ubicación de la casa; ciudad de ejemplo).
-Ahora: 19 °C, nublado; sensación 17 °C; viento 8 km/h; humedad 60 %.
-Hoy, sábado 19: de 11 a 23 °C, nublado; lluvia en lo que queda del día 70 %, más probable de 17 a 21 h.
-Mañana, domingo 20: de 12 a 24 °C, soleado; lluvia 10 %.
-Lunes 21: de 12 a 25 °C, soleado; lluvia 0 %. (… hasta 7 días)
+Lugar: Puebla de Zaragoza, Estado de Puebla, México (ubicación de la casa).
+Ahora (11:30): 19 °C, nublado; sensación 17 °C; viento 8 km/h; humedad 60 %.
+Lo que queda de hoy, sábado 19: de 14 a 23 °C, nublado; lluvia 70 %, más probable de 17 a 21 h.
+Mañana, domingo 20: de 12 a 24 °C, despejado; lluvia 10 %.
+Lunes 21: de 12 a 25 °C, despejado; lluvia 0 %. (… hasta 7 días)
 ```
 
 - Los códigos del clima (WMO) se traducen a palabras en español en la herramienta ("despejado", "llovizna", "tormenta").

@@ -104,3 +104,10 @@ def test_invalid_llm_thinking_fails_early():
 @pytest.mark.parametrize(("value", "expected"), [("0", False), ("no", False), ("1", True), ("", True)])
 def test_llm_cache_flag(value, expected):
     assert load_settings({**BASE_ENV, "LLM_CACHE": value}).llm_cache is expected
+
+
+def test_location_is_optional():
+    """RI-04: sin ubicación Tessia arranca igual y pregunta la ciudad."""
+    assert load_settings(BASE_ENV).location is None
+    assert load_settings({**BASE_ENV, "TESSIA_LOCATION": "  "}).location is None
+    assert load_settings({**BASE_ENV, "TESSIA_LOCATION": " Puebla, Puebla "}).location == "Puebla, Puebla"

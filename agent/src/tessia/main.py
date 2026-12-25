@@ -14,6 +14,7 @@ from tessia.config import REPO_ROOT
 # Los modelos de Hugging Face (Whisper, Kokoro, detector de turnos) se guardan en models/, ignorado en git
 os.environ.setdefault("HF_HOME", str(REPO_ROOT / "models" / "huggingface"))
 
+import asyncio  # noqa: E402
 import logging  # noqa: E402
 
 from livekit.agents import (  # noqa: E402
@@ -40,6 +41,7 @@ from tessia.config import (  # noqa: E402
 )
 from tessia.metrics import DevLog, MetricsRecorder  # noqa: E402
 from tessia.tools.clock import Clock  # noqa: E402
+from tessia.tools.weather import HomeLocation, OpenMeteo, Weather, build_client  # noqa: E402
 from tessia.wake_controller import WakeController  # noqa: E402
 from tessia.wake_word import WakeWordDetector, load_model  # noqa: E402
 
@@ -122,8 +124,13 @@ async def entrypoint(ctx: JobContext) -> None:
         if dev_log is not None and role in ("user", "assistant") and text:
             dev_log.write(role, text)
 
+    weather_client = build_client()
+    open_meteo = OpenMeteo(weather_client)
+    weather = Weather(open_meteo, HomeLocation(settings.location, open_meteo))
+
     tessia = Tessia(
         clock=Clock(settings.timezone),
+        weather=weather,
         on_goodbye=lambda: wake.say_goodbye(),
         on_greeting=lambda: wake.greet(),
     )
@@ -138,8 +145,12 @@ async def entrypoint(ctx: JobContext) -> None:
 
     async def _on_shutdown() -> None:
         recorder.flush()
+        weather_warm_up.cancel()
+        await weather_client.aclose()
         await wake.aclose()
 
+    # En segundo plano: Tessia no espera a internet para arrancar
+    weather_warm_up = asyncio.create_task(weather.warm_up(), name="tessia-weather-warm-up")
     ctx.add_shutdown_callback(_on_shutdown)
 
     await session.start(agent=tessia, room=ctx.room)

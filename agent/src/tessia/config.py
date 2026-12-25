@@ -62,6 +62,7 @@ class Settings:
     dev_log: bool
     data_dir: Path
     timezone: tzinfo | None  # None = la zona del sistema
+    location: str | None  # "Ciudad, Estado" de la casa; None = Tessia pregunta la ciudad (RI-04)
 
     @property
     def metrics_dir(self) -> Path:
@@ -131,4 +132,5 @@ def load_settings(env: Mapping[str, str | None] | None = None) -> Settings:
         dev_log=_flag(env.get("TESSIA_DEV_LOG")),
         data_dir=Path(env.get("TESSIA_DATA_DIR") or REPO_ROOT / "data"),
         timezone=timezone,
+        location=(env.get("TESSIA_LOCATION") or "").strip() or None,
     )

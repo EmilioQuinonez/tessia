@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | 📝 Borrador |
-| Última actualización | 2026-12-22 |
+| Última actualización | 2026-12-24 |
 | Relacionados | [SRS](02-SRS.md) · [Arquitectura](03-ARQUITECTURA.md) · [Roadmap](06-ROADMAP.md) · [Convenciones](00-CONVENCIONES.md) · [Experimento 01](experimentos/01-latencia-voz.md) |
 
 Cómo se verifica que Tessia cumple el [SRS](02-SRS.md): qué se prueba, con qué herramientas, cuándo se corre
@@ -192,7 +192,7 @@ Se detalla al empezar la fase. Línea base:
 
 | Requisitos | Cómo se verifica | Tipo |
 |---|---|---|
-| RF-16 | Respuestas grabadas de Open-Meteo (con datos inventados) con `respx`: texto para el LLM, horas de lluvia, lluvia de hoy sin contar las horas que ya pasaron, ciudad con estado o país, varios resultados (mayor población), ciudad no encontrada, sin `TESSIA_LOCATION`, error y más de 5 s sin respuesta, caché de 10 min | Auto |
+| RF-16 | Respuestas grabadas de Open-Meteo (con datos inventados) con `respx`: texto para el LLM, horas de lluvia, hoy (temperaturas, cielo y lluvia) sin contar las horas que ya pasaron, ciudad con estado o país, varios resultados (mayor población), ciudad no encontrada, sin `TESSIA_LOCATION`, error y más de 5 s sin respuesta, caché de 10 min | Auto |
 |  | Clima de la casa y 3 ciudades (una con nombre repetido, como La Paz) contra un servicio de referencia (por ejemplo, la app del clima del iPhone); "¿cómo está el clima?", "¿va a llover hoy?", "¿mañana?", "¿y la semana?" en 1–2 oraciones | Manual |
 | RF-17 | Respuestas grabadas de Tavily (con datos inventados); errores y tiempos de espera del servicio | Auto |
 |  | 10 preguntas de la semana | Manual |
@@ -268,3 +268,4 @@ Una **fase** está terminada cuando todos sus requisitos Must pasan su verificac
 | 2026-12-14 | Verificación de RF-03 en §6: interrumpir con el wake word y que los ruidos no corten la respuesta. |
 | 2026-12-14 | Métricas (§7): nuevo `llm_cached_tokens`. |
 | 2026-12-14 | Métricas (§7): `wake_sound_ms` (RF-07) e `interrupted` marcado por el wake word. RF-04 en §6: no ejecutar acciones equivocadas. |
+| 2026-12-24 | RF-16 en §6: las horas que ya pasaron tampoco cuentan para las temperaturas y el cielo de hoy. |
