@@ -2463,6 +2463,7 @@ name = "tessia"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx" },
     { name = "kokoro" },
     { name = "livekit-agents", extra = ["anthropic", "elevenlabs", "silero", "turn-detector"] },
     { name = "mlx-whisper", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
@@ -2484,6 +2485,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.28" },
     { name = "kokoro", specifier = "~=0.9.4" },
     { name = "livekit-agents", extras = ["silero", "anthropic", "elevenlabs", "turn-detector"], specifier = "~=1.9.0" },
     { name = "mlx-whisper", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.4.3" },
