@@ -44,6 +44,7 @@ from tessia.tools.timers import (
     describe_timers,
     format_duration,
 )
+from tessia.tools.weather import Weather, WeatherError
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,7 @@ class Tessia(Agent):
     def __init__(
         self,
         clock: Clock,
+        weather: Weather,
         timers: TimerManager | None = None,
         alarms: AlarmManager | None = None,
         on_goodbye: Callable[[], None] | None = None,
@@ -95,6 +97,7 @@ class Tessia(Agent):
         self._on_goodbye = on_goodbye
         self._on_greeting = on_greeting
         self._clock = clock
+        self._weather = weather
         self._timers = timers or TimerManager()
         self._alarms = alarms or AlarmManager()
         self._watcher: asyncio.Task[None] | None = None
@@ -227,6 +230,21 @@ class Tessia(Agent):
     async def get_current_datetime(self) -> str:
         """Da la fecha y la hora actuales en la casa. Úsala siempre que pregunten la hora, el día o la fecha."""
         return self._clock.describe_now()
+
+    @function_tool
+    async def get_weather(self, place: str | None = None) -> str:
+        """Da el clima actual, lo que queda de hoy y el pronóstico de 7 días, con probabilidad de lluvia. Úsala para
+        cualquier pregunta del clima, también «¿llevo paraguas?» o «¿va a hacer frío?».
+
+        Args:
+            place: Solo si mencionan un lugar; si no, omítelo y se usa el de la casa. Siempre la ciudad con su estado o
+                país completos, sin abreviaturas («La Paz, Baja California Sur»; «CDMX» es «Ciudad de México, México»).
+                Si hay duda, la de México.
+        """
+        try:
+            return await self._weather.report(place)
+        except WeatherError as e:
+            return f"No hay datos del clima: {e}"
 
     @function_tool
     async def set_timer(self, duration_seconds: int, name: str | None = None) -> str:

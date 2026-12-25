@@ -12,10 +12,19 @@ from tessia import agent as agent_module
 from tessia.agent import Tessia
 from tessia.tools.clock import Clock
 from tessia.tools.timers import AlarmManager, TimerManager
+from tessia.tools.weather import WeatherError
 
 # RNF-06 / RN-03: Tessia solo ejecuta herramientas de esta lista. Agregar una herramienta nueva
 # exige agregarla aquí a propósito; ninguna puede ejecutar comandos del sistema ni tocar archivos.
-ALLOWED_TOOLS = {"get_current_datetime", "set_timer", "get_timers", "cancel_timer", "stop_alarm", "end_conversation"}
+ALLOWED_TOOLS = {
+    "get_current_datetime",
+    "get_weather",
+    "set_timer",
+    "get_timers",
+    "cancel_timer",
+    "stop_alarm",
+    "end_conversation",
+}
 
 
 class FakeClock:
@@ -26,6 +35,20 @@ class FakeClock:
         return self.t
 
 
+class FakeWeather:
+    """El clima de verdad se prueba en test_weather.py; aquí solo lo que hace el agente con él."""
+
+    def __init__(self, error: WeatherError | None = None) -> None:
+        self.places: list[str | None] = []
+        self._error = error
+
+    async def report(self, place: str | None = None) -> str:
+        self.places.append(place)
+        if self._error:
+            raise self._error
+        return "Ahora: 19 °C, nublado."
+
+
 @pytest.fixture
 def mono() -> FakeClock:
     return FakeClock()
@@ -34,7 +57,7 @@ def mono() -> FakeClock:
 @pytest.fixture
 def tessia(mono: FakeClock) -> Tessia:
     clock = Clock(ZoneInfo("America/Mexico_City"), now=lambda tz: datetime(2026, 12, 12, 16, 5, tzinfo=tz))
-    return Tessia(clock=clock, timers=TimerManager(clock=mono), alarms=AlarmManager(clock=mono))
+    return Tessia(clock=clock, weather=FakeWeather(), timers=TimerManager(clock=mono), alarms=AlarmManager(clock=mono))
 
 
 def test_only_allowed_tools_are_registered(tessia: Tessia):
@@ -50,6 +73,22 @@ async def test_get_current_datetime(tessia: Tessia):
     assert await tessia.get_current_datetime() == (
         "Hoy es sábado 12 de diciembre de 2026. Son las 4:05 de la tarde (16:05)."
     )
+
+
+async def test_get_weather_of_home_and_of_another_city():
+    weather = FakeWeather()
+    tessia = Tessia(clock=Clock(None), weather=weather)
+
+    assert await tessia.get_weather() == "Ahora: 19 °C, nublado."
+    await tessia.get_weather("Mérida, Yucatán")
+
+    assert weather.places == [None, "Mérida, Yucatán"]
+
+
+async def test_weather_errors_are_returned_to_the_llm():
+    tessia = Tessia(clock=Clock(None), weather=FakeWeather(WeatherError("El servicio no respondió.")))
+
+    assert await tessia.get_weather() == "No hay datos del clima: El servicio no respondió."
 
 
 async def test_set_and_query_timer(tessia: Tessia, mono: FakeClock):
@@ -337,7 +376,9 @@ async def test_get_timers_mentions_ringing_alarm(tessia: Tessia, mono: FakeClock
 async def test_end_conversation_calls_goodbye_and_asks_no_reply(mono: FakeClock):
     """RF-40: sin texto de regreso, LiveKit no le pide a Haiku otra respuesta; la despedida es grabada."""
     goodbyes: list[bool] = []
-    tessia = Tessia(clock=Clock(ZoneInfo("America/Mexico_City")), on_goodbye=lambda: goodbyes.append(True))
+    tessia = Tessia(
+        clock=Clock(ZoneInfo("America/Mexico_City")), weather=FakeWeather(), on_goodbye=lambda: goodbyes.append(True)
+    )
 
     assert await tessia.end_conversation() is None
     assert goodbyes == [True]
@@ -355,6 +396,7 @@ def make_greeting_tessia(mono: FakeClock, monkeypatch: pytest.MonkeyPatch) -> tu
     greetings: list[bool] = []
     tessia = Tessia(
         clock=Clock(ZoneInfo("America/Mexico_City")),
+        weather=FakeWeather(),
         alarms=AlarmManager(clock=mono),
         on_greeting=lambda: greetings.append(True),
     )
@@ -388,6 +430,7 @@ async def test_short_farewell_says_goodbye_without_llm(mono: FakeClock, monkeypa
     goodbyes: list[bool] = []
     tessia = Tessia(
         clock=Clock(ZoneInfo("America/Mexico_City")),
+        weather=FakeWeather(),
         alarms=AlarmManager(clock=mono),
         on_goodbye=lambda: goodbyes.append(True),
     )
@@ -405,7 +448,10 @@ async def test_short_farewell_while_alarm_rings_goes_to_the_llm(mono: FakeClock,
     goodbyes: list[bool] = []
     alarms = AlarmManager(clock=mono)
     tessia = Tessia(
-        clock=Clock(ZoneInfo("America/Mexico_City")), alarms=alarms, on_goodbye=lambda: goodbyes.append(True)
+        clock=Clock(ZoneInfo("America/Mexico_City")),
+        weather=FakeWeather(),
+        alarms=alarms,
+        on_goodbye=lambda: goodbyes.append(True),
     )
     fake = GreetingSession()
     monkeypatch.setattr(Tessia, "session", property(lambda self: fake))
